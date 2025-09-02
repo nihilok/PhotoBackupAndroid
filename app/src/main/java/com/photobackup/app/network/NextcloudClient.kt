@@ -150,6 +150,27 @@ class NextcloudClient(private val config: NextcloudConfig, private val context: 
         try {
             val cleanPath = path.ensureStartsWithSlash().removeSuffix("/")
 
+            // First check if the final directory already exists - if so, we're done
+            val finalDirUrl = "$baseUrl$cleanPath"
+            val checkRequest = Request.Builder()
+                .url(finalDirUrl)
+                .method("PROPFIND", "".toRequestBody("application/xml".toMediaType()))
+                .header("Depth", "0")
+                .header("User-Agent", "PhotoBackupAndroid/1.0")
+                .build()
+
+            val checkResponse = client.newCall(checkRequest).execute()
+            val finalDirExists = checkResponse.isSuccessful || checkResponse.code == 207
+            checkResponse.close()
+
+            if (finalDirExists) {
+                android.util.Log.d("NextcloudClient", "Directory already exists: $cleanPath")
+                return@withContext true
+            }
+
+            // Directory doesn't exist, so create the hierarchy
+            android.util.Log.d("NextcloudClient", "Creating directory hierarchy for: $cleanPath")
+
             // Split the path into segments and create each parent directory first
             val segments = cleanPath.split("/").filter { it.isNotEmpty() }
             var currentPath = ""

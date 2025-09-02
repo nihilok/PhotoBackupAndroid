@@ -105,8 +105,49 @@ class BackupService : Service() {
                 return
             }
 
-            // Create base target directory
-            client.createDirectory(backupConfig.targetDirectory)
+            // Update progress to show we're preparing directories
+            _backupProgress.value = BackupProgress(
+                currentFile = "Preparing backup directories...",
+                total = photos.size
+            )
+
+            // Pre-calculate all unique target directories and create them once
+            val uniqueDirectories = mutableSetOf<String>()
+            uniqueDirectories.add(backupConfig.targetDirectory) // Add base directory
+
+            photos.forEach { photo ->
+                val targetPath = client.createTargetPath(
+                    backupConfig.targetDirectory,
+                    photo.displayName,
+                    backupConfig.organizeByDate,
+                    backupConfig.preserveSourceStructure,
+                    photo.relativePath
+                )
+                uniqueDirectories.add(targetPath)
+            }
+
+            // Create all directories once at the beginning with progress updates
+            val directoryList = uniqueDirectories.toList()
+            directoryList.forEachIndexed { index, directory ->
+                if (!isBackupRunning) {
+                    return // Backup was cancelled
+                }
+
+                _backupProgress.value = BackupProgress(
+                    currentFile = "Creating directory: ${directory.substringAfterLast("/")}",
+                    processed = 0, // Keep at 0 during directory creation
+                    total = photos.size
+                )
+
+                client.createDirectory(directory)
+            }
+
+            // Update progress to show we're starting file processing
+            _backupProgress.value = BackupProgress(
+                currentFile = "Starting file backup...",
+                processed = 0,
+                total = photos.size
+            )
 
             var uploaded = 0
             var skipped = 0
@@ -135,7 +176,7 @@ class BackupService : Service() {
                         return@forEachIndexed
                     }
 
-                    // Determine target path (with date organization or source structure preservation)
+                    // Determine target path (directory already created above)
                     val targetPath = client.createTargetPath(
                         backupConfig.targetDirectory,
                         fileName,
@@ -143,9 +184,6 @@ class BackupService : Service() {
                         backupConfig.preserveSourceStructure,
                         photo.relativePath
                     )
-
-                    // Create the target directory if it doesn't exist
-                    client.createDirectory(targetPath)
 
                     val fullRemotePath = "$targetPath/$fileName"
 
