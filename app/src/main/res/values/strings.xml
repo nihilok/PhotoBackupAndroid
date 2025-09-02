@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Photo Backup</string>
+    <string name="backup_notification_channel">Photo Backup Progress</string>
+    <string name="backup_notification_title">Backing up photos</string>
+    <string name="backup_complete_title">Backup completed</string>
+    <string name="permission_required">Storage permission is required to access photos</string>
+    <string name="connection_successful">Connection successful!</string>
+    <string name="connection_failed">Connection failed</string>
+    <string name="backup_started">Backup started</string>
+    <string name="backup_stopped">Backup stopped</string>
+    <string name="no_photos_found">No photos found</string>
+    <string name="config_saved">Configuration saved</string>
+</resources>
+
