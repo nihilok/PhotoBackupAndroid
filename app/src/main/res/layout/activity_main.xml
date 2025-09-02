@@ -14,10 +14,14 @@
         <include layout="@layout/backup_actions_section" />
 
         <!-- Backup Configuration Section -->
-        <include layout="@layout/backup_configuration_section" />
+        <include
+            android:id="@+id/layoutBackupConfiguration"
+            layout="@layout/backup_configuration_section" />
 
         <!-- Nextcloud Configuration Section -->
-        <include layout="@layout/nextcloud_configuration_section" />
+        <include
+            android:id="@+id/layoutNextcloudConfiguration"
+            layout="@layout/nextcloud_configuration_section" />
 
     </LinearLayout>
 

@@ -40,6 +40,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnStartBackup: Button
     private lateinit var btnStopBackup: Button
     private lateinit var layoutBackupControls: LinearLayout
+    private lateinit var layoutBackupConfiguration: View
+    private lateinit var layoutNextcloudConfiguration: View
     private lateinit var btnTestConnection: Button
     private lateinit var btnSaveConfig: Button
     private lateinit var etServerUrl: EditText
@@ -115,6 +117,8 @@ class MainActivity : AppCompatActivity() {
         btnStartBackup = findViewById(R.id.btnStartBackup)
         btnStopBackup = findViewById(R.id.btnStopBackup)
         layoutBackupControls = findViewById(R.id.layoutBackupControls)
+        layoutBackupConfiguration = findViewById(R.id.layoutBackupConfiguration)
+        layoutNextcloudConfiguration = findViewById(R.id.layoutNextcloudConfiguration)
         btnTestConnection = findViewById(R.id.btnTestConnection)
         btnSaveConfig = findViewById(R.id.btnSaveConfig)
         etServerUrl = findViewById(R.id.etServerUrl)
@@ -353,9 +357,11 @@ class MainActivity : AppCompatActivity() {
                     if (isBound && backupService != null) {
                         try {
                             backupService?.startBackup(nextcloudConfig, backupConfig, scannedPhotos)
-                            // When backup starts
+                            // When backup starts - hide configuration panels and show controls
                             btnStartBackup.visibility = View.GONE
                             layoutBackupControls.visibility = View.VISIBLE
+                            layoutBackupConfiguration.visibility = View.GONE
+                            layoutNextcloudConfiguration.visibility = View.GONE
                             Toast.makeText(this, "Backup started", Toast.LENGTH_SHORT).show()
                         } catch (e: Exception) {
                             Toast.makeText(this, "Failed to start backup: ${e.message}", Toast.LENGTH_LONG).show()
@@ -367,9 +373,11 @@ class MainActivity : AppCompatActivity() {
             } else {
                 try {
                     backupService?.startBackup(nextcloudConfig, backupConfig, scannedPhotos)
-                    // When backup starts
+                    // When backup starts - hide configuration panels and show controls
                     btnStartBackup.visibility = View.GONE
                     layoutBackupControls.visibility = View.VISIBLE
+                    layoutBackupConfiguration.visibility = View.GONE
+                    layoutNextcloudConfiguration.visibility = View.GONE
                     Toast.makeText(this, "Backup started", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
                     Toast.makeText(this, "Failed to start backup: ${e.message}", Toast.LENGTH_LONG).show()
@@ -382,9 +390,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun stopBackup() {
         backupService?.stopBackup()
-        // When backup stops
+        // When backup stops - show configuration panels and hide controls
         btnStartBackup.visibility = View.VISIBLE
         layoutBackupControls.visibility = View.GONE
+        layoutBackupConfiguration.visibility = View.VISIBLE
+        layoutNextcloudConfiguration.visibility = View.VISIBLE
         tvBackupProgress.text = "Backup stopped"
         progressBarBackup.progress = 0
     }
@@ -403,17 +413,21 @@ class MainActivity : AppCompatActivity() {
                     }
 
                     if (progress.isComplete) {
-                        // When backup stops
+                        // When backup completes - show configuration panels and hide controls
                         btnStartBackup.visibility = View.VISIBLE
                         layoutBackupControls.visibility = View.GONE
+                        layoutBackupConfiguration.visibility = View.VISIBLE
+                        layoutNextcloudConfiguration.visibility = View.VISIBLE
                         tvBackupProgress.text = "Backup completed!\n" +
                             "Uploaded: ${progress.uploaded}, Skipped: ${progress.skipped}, Failed: ${progress.failed}"
                     }
 
                     if (progress.error != null) {
-                        // When backup stops due to error
+                        // When backup stops due to error - show configuration panels and hide controls
                         btnStartBackup.visibility = View.VISIBLE
                         layoutBackupControls.visibility = View.GONE
+                        layoutBackupConfiguration.visibility = View.VISIBLE
+                        layoutNextcloudConfiguration.visibility = View.VISIBLE
                         tvBackupProgress.text = "Error: ${progress.error}"
                     }
                 }
