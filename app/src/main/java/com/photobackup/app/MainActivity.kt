@@ -10,6 +10,12 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.view.View
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -29,6 +35,26 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var photoScanner: PhotoScanner
     private lateinit var preferencesManager: PreferencesManager
+
+    // View references from included layouts
+    private lateinit var btnStartBackup: Button
+    private lateinit var btnStopBackup: Button
+    private lateinit var layoutBackupControls: LinearLayout
+    private lateinit var btnTestConnection: Button
+    private lateinit var btnSaveConfig: Button
+    private lateinit var etServerUrl: EditText
+    private lateinit var etUsername: EditText
+    private lateinit var etPassword: EditText
+    private lateinit var etTargetDirectory: EditText
+    private lateinit var cbOrganizeByDate: CheckBox
+    private lateinit var cbDcimCamera: CheckBox
+    private lateinit var cbPictures: CheckBox
+    private lateinit var cbDownloads: CheckBox
+    private lateinit var cbScreenshots: CheckBox
+    private lateinit var tvPhotoCount: TextView
+    private lateinit var tvConnectionStatus: TextView
+    private lateinit var tvBackupProgress: TextView
+    private lateinit var progressBarBackup: ProgressBar
 
     private var backupService: BackupService? = null
     private var isBound = false
@@ -68,6 +94,7 @@ class MainActivity : AppCompatActivity() {
         photoScanner = PhotoScanner(this)
         preferencesManager = PreferencesManager(this)
 
+        initializeViews()
         setupUI()
         bindBackupService()
         loadSavedConfig()
@@ -82,37 +109,63 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun initializeViews() {
+        // Initialize views from included layouts
+        btnStartBackup = findViewById(R.id.btnStartBackup)
+        btnStopBackup = findViewById(R.id.btnStopBackup)
+        layoutBackupControls = findViewById(R.id.layoutBackupControls)
+        btnTestConnection = findViewById(R.id.btnTestConnection)
+        btnSaveConfig = findViewById(R.id.btnSaveConfig)
+        etServerUrl = findViewById(R.id.etServerUrl)
+        etUsername = findViewById(R.id.etUsername)
+        etPassword = findViewById(R.id.etPassword)
+        etTargetDirectory = findViewById(R.id.etTargetDirectory)
+        cbOrganizeByDate = findViewById(R.id.cbOrganizeByDate)
+        cbDcimCamera = findViewById(R.id.cbDcimCamera)
+        cbPictures = findViewById(R.id.cbPictures)
+        cbDownloads = findViewById(R.id.cbDownloads)
+        cbScreenshots = findViewById(R.id.cbScreenshots)
+        tvPhotoCount = findViewById(R.id.tvPhotoCount)
+        tvConnectionStatus = findViewById(R.id.tvConnectionStatus)
+        tvBackupProgress = findViewById(R.id.tvBackupProgress)
+        progressBarBackup = findViewById(R.id.progressBarBackup)
+    }
+
     private fun setupUI() {
+        // Show single button initially
+        btnStartBackup.visibility = View.VISIBLE
+        layoutBackupControls.visibility = View.GONE
+
         // Configuration saving
-        binding.btnSaveConfig.setOnClickListener {
+        btnSaveConfig.setOnClickListener {
             saveConfiguration()
         }
 
         // Connection testing
-        binding.btnTestConnection.setOnClickListener {
+        btnTestConnection.setOnClickListener {
             testNextcloudConnection()
         }
 
         // Backup actions
-        binding.btnStartBackup.setOnClickListener {
+        btnStartBackup.setOnClickListener {
             startBackup()
         }
 
-        binding.btnStopBackup.setOnClickListener {
+        btnStopBackup.setOnClickListener {
             stopBackup()
         }
 
         // Directory selection
-        binding.cbDcimCamera.setOnCheckedChangeListener { _, _ ->
+        cbDcimCamera.setOnCheckedChangeListener { _, _ ->
             updateSelectedDirectories()
         }
-        binding.cbPictures.setOnCheckedChangeListener { _, _ ->
+        cbPictures.setOnCheckedChangeListener { _, _ ->
             updateSelectedDirectories()
         }
-        binding.cbDownloads.setOnCheckedChangeListener { _, _ ->
+        cbDownloads.setOnCheckedChangeListener { _, _ ->
             updateSelectedDirectories()
         }
-        binding.cbScreenshots.setOnCheckedChangeListener { _, _ ->
+        cbScreenshots.setOnCheckedChangeListener { _, _ ->
             updateSelectedDirectories()
         }
     }
@@ -125,20 +178,20 @@ class MainActivity : AppCompatActivity() {
     private fun loadSavedConfig() {
         val nextcloudConfig = preferencesManager.getNextcloudConfig()
         if (nextcloudConfig != null) {
-            binding.etServerUrl.setText(nextcloudConfig.serverUrl)
-            binding.etUsername.setText(nextcloudConfig.username)
-            binding.etPassword.setText(nextcloudConfig.password)
+            etServerUrl.setText(nextcloudConfig.serverUrl)
+            etUsername.setText(nextcloudConfig.username)
+            etPassword.setText(nextcloudConfig.password)
         }
 
         val backupConfig = preferencesManager.getBackupConfig()
-        binding.etTargetDirectory.setText(backupConfig.targetDirectory)
-        binding.cbOrganizeByDate.isChecked = backupConfig.organizeByDate
+        etTargetDirectory.setText(backupConfig.targetDirectory)
+        cbOrganizeByDate.isChecked = backupConfig.organizeByDate
 
         // Restore directory selections
-        binding.cbDcimCamera.isChecked = backupConfig.sourceDirectories.contains("/DCIM/Camera")
-        binding.cbPictures.isChecked = backupConfig.sourceDirectories.contains("/Pictures")
-        binding.cbDownloads.isChecked = backupConfig.sourceDirectories.contains("/Download")
-        binding.cbScreenshots.isChecked = backupConfig.sourceDirectories.contains("/Screenshots")
+        cbDcimCamera.isChecked = backupConfig.sourceDirectories.contains("/DCIM/Camera")
+        cbPictures.isChecked = backupConfig.sourceDirectories.contains("/Pictures")
+        cbDownloads.isChecked = backupConfig.sourceDirectories.contains("/Download")
+        cbScreenshots.isChecked = backupConfig.sourceDirectories.contains("/Screenshots")
     }
 
     private fun checkPermissionsAndLoadPhotos() {
@@ -163,9 +216,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateSelectedDirectories() {
-        if (scannedPhotos.isNotEmpty()) {
-            loadPhotos() // Reload photos when directory selection changes
-        }
+        loadPhotos() // Always reload photos when directory selection changes
     }
 
     private fun testNextcloudConnection() {
@@ -174,26 +225,26 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        binding.btnTestConnection.isEnabled = false
-        binding.tvConnectionStatus.text = "Testing connection..."
+        btnTestConnection.isEnabled = false
+        tvConnectionStatus.text = "Testing connection..."
 
         lifecycleScope.launch {
             try {
                 val client = com.photobackup.app.network.NextcloudClient(config, this@MainActivity)
                 val success = client.testConnection()
 
-                binding.tvConnectionStatus.text = if (success) {
-                    binding.tvConnectionStatus.setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.holo_green_dark))
+                tvConnectionStatus.text = if (success) {
+                    tvConnectionStatus.setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.holo_green_dark))
                     "✓ Connection successful!"
                 } else {
-                    binding.tvConnectionStatus.setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.holo_red_dark))
+                    tvConnectionStatus.setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.holo_red_dark))
                     "✗ Connection failed"
                 }
             } catch (e: Exception) {
-                binding.tvConnectionStatus.text = "✗ Error: ${e.message}"
-                binding.tvConnectionStatus.setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.holo_red_dark))
+                tvConnectionStatus.text = "✗ Error: ${e.message}"
+                tvConnectionStatus.setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.holo_red_dark))
             } finally {
-                binding.btnTestConnection.isEnabled = true
+                btnTestConnection.isEnabled = true
             }
         }
     }
@@ -214,12 +265,12 @@ class MainActivity : AppCompatActivity() {
     private fun loadPhotos() {
         val selectedDirs = getSelectedDirectories()
         if (selectedDirs.isEmpty()) {
-            binding.tvPhotoCount.text = "No directories selected"
+            tvPhotoCount.text = "No directories selected"
             scannedPhotos = emptyList()
             return
         }
 
-        binding.tvPhotoCount.text = "Scanning photos..."
+        tvPhotoCount.text = "Scanning photos..."
 
         lifecycleScope.launch {
             try {
@@ -227,11 +278,11 @@ class MainActivity : AppCompatActivity() {
 
                 runOnUiThread {
                     scannedPhotos = photos
-                    binding.tvPhotoCount.text = "Found ${photos.size} photos"
+                    tvPhotoCount.text = "Found ${photos.size} photos"
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    binding.tvPhotoCount.text = "Error scanning photos: ${e.message}"
+                    tvPhotoCount.text = "Error scanning photos: ${e.message}"
                     scannedPhotos = emptyList()
                 }
             }
@@ -282,12 +333,13 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 // Wait a moment for service to bind, then start backup
-                binding.btnStartBackup.postDelayed({
+                btnStartBackup.postDelayed({
                     if (isBound && backupService != null) {
                         try {
                             backupService?.startBackup(nextcloudConfig, backupConfig, scannedPhotos)
-                            binding.btnStartBackup.isEnabled = false
-                            binding.btnStopBackup.isEnabled = true
+                            // When backup starts
+                            btnStartBackup.visibility = View.GONE
+                            layoutBackupControls.visibility = View.VISIBLE
                             Toast.makeText(this, "Backup started", Toast.LENGTH_SHORT).show()
                         } catch (e: Exception) {
                             Toast.makeText(this, "Failed to start backup: ${e.message}", Toast.LENGTH_LONG).show()
@@ -299,8 +351,9 @@ class MainActivity : AppCompatActivity() {
             } else {
                 try {
                     backupService?.startBackup(nextcloudConfig, backupConfig, scannedPhotos)
-                    binding.btnStartBackup.isEnabled = false
-                    binding.btnStopBackup.isEnabled = true
+                    // When backup starts
+                    btnStartBackup.visibility = View.GONE
+                    layoutBackupControls.visibility = View.VISIBLE
                     Toast.makeText(this, "Backup started", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
                     Toast.makeText(this, "Failed to start backup: ${e.message}", Toast.LENGTH_LONG).show()
@@ -313,10 +366,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun stopBackup() {
         backupService?.stopBackup()
-        binding.btnStartBackup.isEnabled = true
-        binding.btnStopBackup.isEnabled = false
-        binding.tvBackupProgress.text = "Backup stopped"
-        binding.progressBarBackup.progress = 0
+        // When backup stops
+        btnStartBackup.visibility = View.VISIBLE
+        layoutBackupControls.visibility = View.GONE
+        tvBackupProgress.text = "Backup stopped"
+        progressBarBackup.progress = 0
     }
 
     private fun observeBackupProgress() {
@@ -325,24 +379,26 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     if (progress.total > 0) {
                         val percentage = (progress.processed * 100) / progress.total
-                        binding.progressBarBackup.progress = percentage
-                        binding.tvBackupProgress.text =
+                        progressBarBackup.progress = percentage
+                        tvBackupProgress.text =
                             "Processing: ${progress.currentFile}\n" +
                             "${progress.processed}/${progress.total} - " +
                             "Uploaded: ${progress.uploaded}, Skipped: ${progress.skipped}, Failed: ${progress.failed}"
                     }
 
                     if (progress.isComplete) {
-                        binding.btnStartBackup.isEnabled = true
-                        binding.btnStopBackup.isEnabled = false
-                        binding.tvBackupProgress.text = "Backup completed!\n" +
+                        // When backup stops
+                        btnStartBackup.visibility = View.VISIBLE
+                        layoutBackupControls.visibility = View.GONE
+                        tvBackupProgress.text = "Backup completed!\n" +
                             "Uploaded: ${progress.uploaded}, Skipped: ${progress.skipped}, Failed: ${progress.failed}"
                     }
 
                     if (progress.error != null) {
-                        binding.btnStartBackup.isEnabled = true
-                        binding.btnStopBackup.isEnabled = false
-                        binding.tvBackupProgress.text = "Error: ${progress.error}"
+                        // When backup stops due to error
+                        btnStartBackup.visibility = View.VISIBLE
+                        layoutBackupControls.visibility = View.GONE
+                        tvBackupProgress.text = "Error: ${progress.error}"
                     }
                 }
             }
@@ -350,9 +406,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun getCurrentNextcloudConfig(): NextcloudConfig? {
-        val serverUrl = binding.etServerUrl.text.toString().trim()
-        val username = binding.etUsername.text.toString().trim()
-        val password = binding.etPassword.text.toString().trim()
+        val serverUrl = etServerUrl.text.toString().trim()
+        val username = etUsername.text.toString().trim()
+        val password = etPassword.text.toString().trim()
 
         return if (serverUrl.isNotEmpty() && username.isNotEmpty() && password.isNotEmpty()) {
             NextcloudConfig(serverUrl, username, password)
@@ -364,18 +420,18 @@ class MainActivity : AppCompatActivity() {
     private fun getCurrentBackupConfig(): BackupConfig {
         return BackupConfig(
             sourceDirectories = getSelectedDirectories(),
-            targetDirectory = binding.etTargetDirectory.text.toString().trim().ifEmpty { "/Photos/Backup" },
-            organizeByDate = binding.cbOrganizeByDate.isChecked
+            targetDirectory = etTargetDirectory.text.toString().trim().ifEmpty { "/Photos/Backup" },
+            organizeByDate = cbOrganizeByDate.isChecked
         )
     }
 
     private fun getSelectedDirectories(): List<String> {
         val selectedDirs = mutableListOf<String>()
 
-        if (binding.cbDcimCamera.isChecked) selectedDirs.add("/DCIM/Camera")
-        if (binding.cbPictures.isChecked) selectedDirs.add("/Pictures")
-        if (binding.cbDownloads.isChecked) selectedDirs.add("/Download")
-        if (binding.cbScreenshots.isChecked) selectedDirs.add("/Screenshots")
+        if (cbDcimCamera.isChecked) selectedDirs.add("/DCIM/Camera")
+        if (cbPictures.isChecked) selectedDirs.add("/Pictures")
+        if (cbDownloads.isChecked) selectedDirs.add("/Download")
+        if (cbScreenshots.isChecked) selectedDirs.add("/Screenshots")
 
         return selectedDirs
     }

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="16dp"
+    app:cardCornerRadius="8dp"
+    app:cardElevation="4dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingTop="16dp"
+        android:paddingBottom="0dp"
+        android:paddingLeft="16dp"
+        android:paddingRight="16dp">
+
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Backup Configuration"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="16dp"
+            android:drawableStart="@drawable/ic_folder_24"
+            android:drawablePadding="8dp"
+            android:gravity="center_vertical" />
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp">
+
+            <EditText
+                android:id="@+id/etTargetDirectory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Target Directory (e.g., /Photos/Backup)"
+                android:text="/Photos/Backup"
+                android:inputType="text" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <CheckBox
+            android:id="@+id/cbOrganizeByDate"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Organize photos by date (YYYY/MM)"
+            android:checked="true"
+            android:layout_marginBottom="16dp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Select directories to backup:"
+            android:textStyle="bold"
+            android:layout_marginBottom="8dp" />
+
+        <CheckBox
+            android:id="@+id/cbDcimCamera"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Camera (DCIM/Camera)"
+            android:checked="true"
+            android:drawableStart="@drawable/ic_photo_camera_24"
+            android:drawablePadding="8dp" />
+
+        <CheckBox
+            android:id="@+id/cbPictures"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Pictures"
+            android:drawableStart="@drawable/ic_image_24"
+            android:drawablePadding="8dp" />
+
+        <CheckBox
+            android:id="@+id/cbDownloads"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Downloads"
+            android:drawableStart="@drawable/ic_download_24"
+            android:drawablePadding="8dp" />
+
+        <CheckBox
+            android:id="@+id/cbScreenshots"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Screenshots"
+            android:drawableStart="@drawable/ic_screenshot_24"
+            android:drawablePadding="8dp" />
+
+        <TextView
+            android:id="@+id/tvPhotoCount"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:paddingTop="20dp"
+            android:text="No photos scanned yet"
+            android:gravity="center"
+            android:layout_marginBottom="16dp" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>
