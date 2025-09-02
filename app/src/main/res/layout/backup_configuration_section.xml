@@ -49,6 +49,14 @@
             android:layout_height="wrap_content"
             android:text="Organize photos by date (YYYY/MM)"
             android:checked="true"
+            android:layout_marginBottom="8dp" />
+
+        <CheckBox
+            android:id="@+id/cbPreserveSourceStructure"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Preserve source directory structure"
+            android:checked="false"
             android:layout_marginBottom="16dp" />
 
         <TextView

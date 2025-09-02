@@ -148,25 +148,38 @@ class NextcloudClient(private val config: NextcloudConfig, private val context: 
 
     suspend fun createDirectory(path: String): Boolean = withContext(Dispatchers.IO) {
         try {
-            val url = "$baseUrl${path.ensureStartsWithSlash()}"
-            android.util.Log.d("NextcloudClient", "Creating directory: $url")
+            val cleanPath = path.ensureStartsWithSlash().removeSuffix("/")
 
-            val request = Request.Builder()
-                .url(url)
-                .method("MKCOL", null)
-                .header("User-Agent", "PhotoBackupAndroid/1.0")
-                .build()
+            // Split the path into segments and create each parent directory first
+            val segments = cleanPath.split("/").filter { it.isNotEmpty() }
+            var currentPath = ""
 
-            val response = client.newCall(request).execute()
-            val isSuccess = response.isSuccessful || response.code == 405 // 405 means directory already exists
+            for (segment in segments) {
+                currentPath += "/$segment"
 
-            if (!isSuccess && response.code != 405) {
-                val errorBody = response.body?.string() ?: "No response body"
-                android.util.Log.e("NextcloudClient", "createDirectory failed: code=${response.code}, body=$errorBody")
+                val url = "$baseUrl$currentPath"
+                android.util.Log.d("NextcloudClient", "Creating directory: $url")
+
+                val request = Request.Builder()
+                    .url(url)
+                    .method("MKCOL", null)
+                    .header("User-Agent", "PhotoBackupAndroid/1.0")
+                    .build()
+
+                val response = client.newCall(request).execute()
+                val isSuccess = response.isSuccessful || response.code == 405 // 405 means directory already exists
+
+                if (!isSuccess && response.code != 405) {
+                    val errorBody = response.body?.string() ?: "No response body"
+                    android.util.Log.e("NextcloudClient", "createDirectory failed for $currentPath: code=${response.code}, body=$errorBody")
+                    response.close()
+                    return@withContext false
+                }
+
+                response.close()
             }
 
-            response.close()
-            isSuccess
+            true
         } catch (e: Exception) {
             android.util.Log.e("NextcloudClient", "createDirectory exception: ${e.message}", e)
             false
@@ -241,28 +254,52 @@ class NextcloudClient(private val config: NextcloudConfig, private val context: 
         }
     }
 
-    fun createDateBasedPath(baseDirectory: String, fileName: String, organizeByDate: Boolean): String {
-        if (!organizeByDate) {
-            return baseDirectory.removeSuffix("/")
-        }
+    fun createTargetPath(
+        baseDirectory: String,
+        fileName: String,
+        organizeByDate: Boolean,
+        preserveSourceStructure: Boolean,
+        sourceRelativePath: String
+    ): String {
+        val cleanBaseDir = baseDirectory.removeSuffix("/")
 
-        try {
-            // Try to extract date from filename (assuming format like IMG_20231225_123456.jpg)
-            val datePattern = Regex("""(\d{4})(\d{2})(\d{2})""")
-            val match = datePattern.find(fileName)
-
-            if (match != null) {
-                val year = match.groupValues[1]
-                val month = match.groupValues[2]
-                return "${baseDirectory.removeSuffix("/")}/$year/$month"
+        if (preserveSourceStructure) {
+            // Use the source directory structure within the target directory
+            val sourceDirPath = sourceRelativePath.substringBeforeLast("/")
+            return if (sourceDirPath.isNotEmpty()) {
+                "$cleanBaseDir/$sourceDirPath"
+            } else {
+                cleanBaseDir
             }
-        } catch (e: Exception) {
-            // Fall back to current date if parsing fails
         }
 
-        // Fallback to current date
-        val currentDate = SimpleDateFormat("yyyy/MM", Locale.getDefault()).format(Date())
-        return "${baseDirectory.removeSuffix("/")}/$currentDate"
+        if (organizeByDate) {
+            try {
+                // Try to extract date from filename (assuming format like IMG_20231225_123456.jpg)
+                val datePattern = Regex("""(\d{4})(\d{2})(\d{2})""")
+                val match = datePattern.find(fileName)
+
+                if (match != null) {
+                    val year = match.groupValues[1]
+                    val month = match.groupValues[2]
+                    return "$cleanBaseDir/$year/$month"
+                }
+            } catch (e: Exception) {
+                // Fall back to current date if parsing fails
+            }
+
+            // Fallback to current date
+            val currentDate = SimpleDateFormat("yyyy/MM", Locale.getDefault()).format(Date())
+            return "$cleanBaseDir/$currentDate"
+        }
+
+        // No organization - just use base directory
+        return cleanBaseDir
+    }
+
+    // Keep the old method for backward compatibility
+    fun createDateBasedPath(baseDirectory: String, fileName: String, organizeByDate: Boolean): String {
+        return createTargetPath(baseDirectory, fileName, organizeByDate, false, "")
     }
 
     private fun String.ensureStartsWithSlash(): String {

@@ -9,7 +9,8 @@ data class NextcloudConfig(
 data class BackupConfig(
     val sourceDirectories: List<String>,
     val targetDirectory: String,
-    val organizeByDate: Boolean = false
+    val organizeByDate: Boolean = false,
+    val preserveSourceStructure: Boolean = false
 )
 
 data class PhotoItem(

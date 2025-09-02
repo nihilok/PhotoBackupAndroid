@@ -135,12 +135,17 @@ class BackupService : Service() {
                         return@forEachIndexed
                     }
 
-                    // Determine target path (with or without date organization)
-                    val targetPath = client.createDateBasedPath(
+                    // Determine target path (with date organization or source structure preservation)
+                    val targetPath = client.createTargetPath(
                         backupConfig.targetDirectory,
                         fileName,
-                        backupConfig.organizeByDate
+                        backupConfig.organizeByDate,
+                        backupConfig.preserveSourceStructure,
+                        photo.relativePath
                     )
+
+                    // Create the target directory if it doesn't exist
+                    client.createDirectory(targetPath)
 
                     val fullRemotePath = "$targetPath/$fileName"
 

@@ -47,6 +47,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var etPassword: EditText
     private lateinit var etTargetDirectory: EditText
     private lateinit var cbOrganizeByDate: CheckBox
+    private lateinit var cbPreserveSourceStructure: CheckBox
     private lateinit var cbDcimCamera: CheckBox
     private lateinit var cbPictures: CheckBox
     private lateinit var cbDownloads: CheckBox
@@ -121,6 +122,7 @@ class MainActivity : AppCompatActivity() {
         etPassword = findViewById(R.id.etPassword)
         etTargetDirectory = findViewById(R.id.etTargetDirectory)
         cbOrganizeByDate = findViewById(R.id.cbOrganizeByDate)
+        cbPreserveSourceStructure = findViewById(R.id.cbPreserveSourceStructure)
         cbDcimCamera = findViewById(R.id.cbDcimCamera)
         cbPictures = findViewById(R.id.cbPictures)
         cbDownloads = findViewById(R.id.cbDownloads)
@@ -168,6 +170,19 @@ class MainActivity : AppCompatActivity() {
         cbScreenshots.setOnCheckedChangeListener { _, _ ->
             updateSelectedDirectories()
         }
+
+        // Mutual exclusivity between organize by date and preserve source structure
+        cbOrganizeByDate.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked) {
+                cbPreserveSourceStructure.isChecked = false
+            }
+        }
+
+        cbPreserveSourceStructure.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked) {
+                cbOrganizeByDate.isChecked = false
+            }
+        }
     }
 
     private fun bindBackupService() {
@@ -186,6 +201,7 @@ class MainActivity : AppCompatActivity() {
         val backupConfig = preferencesManager.getBackupConfig()
         etTargetDirectory.setText(backupConfig.targetDirectory)
         cbOrganizeByDate.isChecked = backupConfig.organizeByDate
+        cbPreserveSourceStructure.isChecked = backupConfig.preserveSourceStructure
 
         // Restore directory selections
         cbDcimCamera.isChecked = backupConfig.sourceDirectories.contains("/DCIM/Camera")
@@ -421,7 +437,8 @@ class MainActivity : AppCompatActivity() {
         return BackupConfig(
             sourceDirectories = getSelectedDirectories(),
             targetDirectory = etTargetDirectory.text.toString().trim().ifEmpty { "/Photos/Backup" },
-            organizeByDate = cbOrganizeByDate.isChecked
+            organizeByDate = cbOrganizeByDate.isChecked,
+            preserveSourceStructure = cbPreserveSourceStructure.isChecked
         )
     }
 

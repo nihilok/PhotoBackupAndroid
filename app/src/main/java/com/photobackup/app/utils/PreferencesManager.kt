@@ -38,6 +38,7 @@ class PreferencesManager(context: Context) {
             putStringSet("source_directories", config.sourceDirectories.toSet())
             putString("target_directory", config.targetDirectory)
             putBoolean("organize_by_date", config.organizeByDate)
+            putBoolean("preserve_source_structure", config.preserveSourceStructure)
             apply()
         }
     }
@@ -47,8 +48,9 @@ class PreferencesManager(context: Context) {
             ?: listOf("/DCIM/Camera")
         val targetDirectory = preferences.getString("target_directory", "/Photos/Backup") ?: "/Photos/Backup"
         val organizeByDate = preferences.getBoolean("organize_by_date", false)
+        val preserveSourceStructure = preferences.getBoolean("preserve_source_structure", false)
 
-        return BackupConfig(sourceDirectories, targetDirectory, organizeByDate)
+        return BackupConfig(sourceDirectories, targetDirectory, organizeByDate, preserveSourceStructure)
     }
 
     fun clearAllSettings() {
