@@ -10,7 +10,7 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Nextcloud Configuration Section -->
+        <!-- Backup Actions Section -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -27,85 +27,55 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Nextcloud Configuration"
+                    android:text="Backup Actions"
                     android:textSize="18sp"
                     android:textStyle="bold"
                     android:layout_marginBottom="16dp"
-                    android:drawableStart="@drawable/ic_settings_24"
+                    android:drawableStart="@drawable/ic_backup_24"
                     android:drawablePadding="8dp"
                     android:gravity="center_vertical" />
-
-                <com.google.android.material.textfield.TextInputLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp">
-
-                    <EditText
-                        android:id="@+id/etServerUrl"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:hint="Server URL (e.g., https://cloud.example.com)"
-                        android:inputType="textUri" />
-
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <com.google.android.material.textfield.TextInputLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp">
-
-                    <EditText
-                        android:id="@+id/etUsername"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:hint="Username"
-                        android:inputType="text" />
-
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <com.google.android.material.textfield.TextInputLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp">
-
-                    <EditText
-                        android:id="@+id/etPassword"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:hint="Password or App Password"
-                        android:inputType="textPassword" />
-
-                </com.google.android.material.textfield.TextInputLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:orientation="horizontal"
+                    android:layout_marginBottom="16dp">
 
                     <Button
-                        android:id="@+id/btnTestConnection"
+                        android:id="@+id/btnStartBackup"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:layout_marginEnd="8dp"
-                        android:text="Test Connection" />
+                        android:text="Start Backup"
+                        android:backgroundTint="@android:color/holo_green_dark" />
 
                     <Button
-                        android:id="@+id/btnSaveConfig"
+                        android:id="@+id/btnStopBackup"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:layout_marginStart="8dp"
-                        android:text="Save Config" />
+                        android:text="Stop Backup"
+                        android:backgroundTint="@android:color/holo_red_dark"
+                        android:enabled="false" />
 
                 </LinearLayout>
 
-                <TextView
-                    android:id="@+id/tvConnectionStatus"
+                <ProgressBar
+                    android:id="@+id/progressBarBackup"
+                    style="?android:attr/progressBarStyleHorizontal"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Connection not tested"
+                    android:layout_marginBottom="8dp"
+                    android:max="100"
+                    android:progress="0" />
+
+                <TextView
+                    android:id="@+id/tvBackupProgress"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Ready to start backup"
                     android:gravity="center" />
 
             </LinearLayout>
@@ -240,8 +210,7 @@
             </LinearLayout>
 
         </com.google.android.material.card.MaterialCardView>
-
-        <!-- Backup Actions Section -->
+        <!-- Nextcloud Configuration Section -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -258,60 +227,92 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Backup Actions"
+                    android:text="Nextcloud Configuration"
                     android:textSize="18sp"
                     android:textStyle="bold"
                     android:layout_marginBottom="16dp"
-                    android:drawableStart="@drawable/ic_backup_24"
+                    android:drawableStart="@drawable/ic_settings_24"
                     android:drawablePadding="8dp"
                     android:gravity="center_vertical" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp">
+
+                    <EditText
+                        android:id="@+id/etServerUrl"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="Server URL (e.g., https://cloud.example.com)"
+                        android:inputType="textUri" />
+
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp">
+
+                    <EditText
+                        android:id="@+id/etUsername"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="Username"
+                        android:inputType="text" />
+
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp">
+
+                    <EditText
+                        android:id="@+id/etPassword"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="Password or App Password"
+                        android:inputType="textPassword" />
+
+                </com.google.android.material.textfield.TextInputLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:layout_marginBottom="16dp">
+                    android:orientation="horizontal">
 
                     <Button
-                        android:id="@+id/btnStartBackup"
+                        android:id="@+id/btnTestConnection"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:layout_marginEnd="8dp"
-                        android:text="Start Backup"
-                        android:backgroundTint="@android:color/holo_green_dark" />
+                        android:text="Test Connection" />
 
                     <Button
-                        android:id="@+id/btnStopBackup"
+                        android:id="@+id/btnSaveConfig"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:layout_marginStart="8dp"
-                        android:text="Stop Backup"
-                        android:backgroundTint="@android:color/holo_red_dark"
-                        android:enabled="false" />
+                        android:text="Save Config" />
 
                 </LinearLayout>
 
-                <ProgressBar
-                    android:id="@+id/progressBarBackup"
-                    style="?android:attr/progressBarStyleHorizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="8dp"
-                    android:max="100"
-                    android:progress="0" />
-
                 <TextView
-                    android:id="@+id/tvBackupProgress"
+                    android:id="@+id/tvConnectionStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Ready to start backup"
+                    android:layout_marginTop="8dp"
+                    android:text="Connection not tested"
                     android:gravity="center" />
 
             </LinearLayout>
 
         </com.google.android.material.card.MaterialCardView>
+
+
 
     </LinearLayout>
 
