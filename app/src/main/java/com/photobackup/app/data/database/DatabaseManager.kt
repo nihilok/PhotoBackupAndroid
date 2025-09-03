@@ -100,6 +100,16 @@ class DatabaseManager private constructor(context: Context) {
     }
 
     /**
+     * Clear upload records for a specific configuration
+     */
+    suspend fun clearUploadRecordsForConfig(
+        nextcloudConfig: NextcloudConfig,
+        backupConfig: BackupConfig
+    ) {
+        database.clearUploadRecordsForConfig(nextcloudConfig, backupConfig)
+    }
+
+    /**
      * Clean up records for files that no longer exist
      */
     suspend fun cleanupDeletedFiles(existingFiles: Set<String>) {

@@ -18,12 +18,14 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.photobackup.app.data.BackupConfig
 import com.photobackup.app.data.NextcloudConfig
 import com.photobackup.app.data.PhotoItem
+import com.photobackup.app.data.database.DatabaseManager
 import com.photobackup.app.databinding.ActivityMainBinding
 import com.photobackup.app.service.BackupService
 import com.photobackup.app.utils.PhotoScanner
@@ -35,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var photoScanner: PhotoScanner
     private lateinit var preferencesManager: PreferencesManager
+    private lateinit var databaseManager: DatabaseManager
 
     // View references from included layouts
     private lateinit var btnStartBackup: Button
@@ -44,6 +47,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var layoutNextcloudConfiguration: View
     private lateinit var btnTestConnection: Button
     private lateinit var btnSaveConfig: Button
+    private lateinit var btnClearDatabase: Button
+    private lateinit var btnClearCurrentConfig: Button
     private lateinit var etServerUrl: EditText
     private lateinit var etUsername: EditText
     private lateinit var etPassword: EditText
@@ -58,6 +63,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvConnectionStatus: TextView
     private lateinit var tvBackupProgress: TextView
     private lateinit var progressBarBackup: ProgressBar
+    private lateinit var tvDatabaseStats: TextView
 
     private var backupService: BackupService? = null
     private var isBound = false
@@ -96,12 +102,14 @@ class MainActivity : AppCompatActivity() {
 
         photoScanner = PhotoScanner(this)
         preferencesManager = PreferencesManager(this)
+        databaseManager = DatabaseManager.getInstance(this)
 
         initializeViews()
         setupUI()
         bindBackupService()
         loadSavedConfig()
         checkPermissionsAndLoadPhotos()
+        loadDatabaseStats()
     }
 
     override fun onDestroy() {
@@ -121,6 +129,8 @@ class MainActivity : AppCompatActivity() {
         layoutNextcloudConfiguration = findViewById(R.id.layoutNextcloudConfiguration)
         btnTestConnection = findViewById(R.id.btnTestConnection)
         btnSaveConfig = findViewById(R.id.btnSaveConfig)
+        btnClearDatabase = findViewById(R.id.btnClearDatabase)
+        btnClearCurrentConfig = findViewById(R.id.btnClearCurrentConfig)
         etServerUrl = findViewById(R.id.etServerUrl)
         etUsername = findViewById(R.id.etUsername)
         etPassword = findViewById(R.id.etPassword)
@@ -135,6 +145,7 @@ class MainActivity : AppCompatActivity() {
         tvConnectionStatus = findViewById(R.id.tvConnectionStatus)
         tvBackupProgress = findViewById(R.id.tvBackupProgress)
         progressBarBackup = findViewById(R.id.progressBarBackup)
+        tvDatabaseStats = findViewById(R.id.tvDatabaseStats)
     }
 
     private fun setupUI() {
@@ -161,18 +172,32 @@ class MainActivity : AppCompatActivity() {
             stopBackup()
         }
 
+        // Clear database action
+        btnClearDatabase.setOnClickListener {
+            showClearDatabaseConfirmation()
+        }
+
+        // Clear current config action
+        btnClearCurrentConfig.setOnClickListener {
+            showClearCurrentConfigConfirmation()
+        }
+
         // Directory selection
         cbDcimCamera.setOnCheckedChangeListener { _, _ ->
             updateSelectedDirectories()
+            loadDatabaseStats() // Update stats when config changes
         }
         cbPictures.setOnCheckedChangeListener { _, _ ->
             updateSelectedDirectories()
+            loadDatabaseStats() // Update stats when config changes
         }
         cbDownloads.setOnCheckedChangeListener { _, _ ->
             updateSelectedDirectories()
+            loadDatabaseStats() // Update stats when config changes
         }
         cbScreenshots.setOnCheckedChangeListener { _, _ ->
             updateSelectedDirectories()
+            loadDatabaseStats() // Update stats when config changes
         }
 
         // Mutual exclusivity between organize by date and preserve source structure
@@ -180,12 +205,14 @@ class MainActivity : AppCompatActivity() {
             if (isChecked) {
                 cbPreserveSourceStructure.isChecked = false
             }
+            loadDatabaseStats() // Update stats when config changes
         }
 
         cbPreserveSourceStructure.setOnCheckedChangeListener { _, isChecked ->
             if (isChecked) {
                 cbOrganizeByDate.isChecked = false
             }
+            loadDatabaseStats() // Update stats when config changes
         }
     }
 
@@ -465,5 +492,97 @@ class MainActivity : AppCompatActivity() {
         if (cbScreenshots.isChecked) selectedDirs.add("/Screenshots")
 
         return selectedDirs
+    }
+
+    private fun showClearDatabaseConfirmation() {
+        AlertDialog.Builder(this)
+            .setTitle("Clear Database")
+            .setMessage("Are you sure you want to clear the database? This action cannot be undone.")
+            .setPositiveButton("Yes") { dialog, which ->
+                clearDatabase()
+            }
+            .setNegativeButton("No", null)
+            .show()
+    }
+
+    private fun clearDatabase() {
+        lifecycleScope.launch {
+            try {
+                databaseManager.clearAllUploadRecords()
+                Toast.makeText(this@MainActivity, "Database cleared successfully", Toast.LENGTH_SHORT).show()
+                loadDatabaseStats() // Refresh stats after clearing
+            } catch (e: Exception) {
+                Toast.makeText(this@MainActivity, "Error clearing database: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun showClearCurrentConfigConfirmation() {
+        val nextcloudConfig = getCurrentNextcloudConfig()
+        if (nextcloudConfig == null) {
+            Toast.makeText(this, "No current configuration to clear", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Clear Current Config Records")
+            .setMessage("Are you sure you want to clear upload records for the current configuration? This will cause photos to be re-uploaded with these settings.")
+            .setPositiveButton("Yes") { _, _ ->
+                clearCurrentConfigRecords()
+            }
+            .setNegativeButton("No", null)
+            .show()
+    }
+
+    private fun clearCurrentConfigRecords() {
+        val nextcloudConfig = getCurrentNextcloudConfig()
+        val backupConfig = getCurrentBackupConfig()
+
+        if (nextcloudConfig == null) {
+            Toast.makeText(this, "No current configuration to clear", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        lifecycleScope.launch {
+            try {
+                databaseManager.clearUploadRecordsForConfig(nextcloudConfig, backupConfig)
+                Toast.makeText(this@MainActivity, "Current configuration records cleared", Toast.LENGTH_SHORT).show()
+                loadDatabaseStats() // Refresh stats after clearing
+            } catch (e: Exception) {
+                Toast.makeText(this@MainActivity, "Error clearing current config: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun loadDatabaseStats() {
+        lifecycleScope.launch {
+            try {
+                // Get general database statistics
+                val generalStats = databaseManager.getDatabaseStats()
+
+                // Get count for current configuration if available
+                val nextcloudConfig = getCurrentNextcloudConfig()
+                val backupConfig = getCurrentBackupConfig()
+
+                val currentConfigCount = if (nextcloudConfig != null) {
+                    databaseManager.getUploadCountForConfig(nextcloudConfig, backupConfig)
+                } else {
+                    0
+                }
+
+                // Extract upload count from general stats (format: "Configs: X, Backup Configs: Y, Uploads: Z")
+                val uploadCount = generalStats.substringAfter("Uploads: ").toIntOrNull() ?: 0
+
+                val statsText = "Upload records: $uploadCount (current config: $currentConfigCount)"
+
+                runOnUiThread {
+                    tvDatabaseStats.text = statsText
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    tvDatabaseStats.text = "Error loading stats: ${e.message}"
+                }
+            }
+        }
     }
 }

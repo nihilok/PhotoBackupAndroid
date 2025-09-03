@@ -286,6 +286,21 @@ class SqliteDatabase private constructor(context: Context) {
         android.util.Log.d("SqliteDatabase", "Cleared all upload records: $deletedRows rows deleted")
     }
 
+    suspend fun clearUploadRecordsForConfig(
+        nextcloudConfig: NextcloudConfig,
+        backupConfig: BackupConfig
+    ) = withContext(Dispatchers.IO) {
+        val db = dbHelper.writableDatabase
+        val nextcloudConfigHash = createNextcloudConfigHash(nextcloudConfig)
+        val backupConfigHash = createBackupConfigHash(backupConfig)
+
+        val whereClause = "$COLUMN_NEXTCLOUD_CONFIG_HASH = ? AND $COLUMN_BACKUP_CONFIG_HASH = ?"
+        val whereArgs = arrayOf(nextcloudConfigHash, backupConfigHash)
+
+        val deletedRows = db.delete(TABLE_UPLOADS, whereClause, whereArgs)
+        android.util.Log.d("SqliteDatabase", "Cleared upload records for current config: $deletedRows rows deleted")
+    }
+
     suspend fun cleanupDeletedFiles(existingFiles: Set<String>) = withContext(Dispatchers.IO) {
         if (existingFiles.isEmpty()) {
             // If no files exist, clear everything
