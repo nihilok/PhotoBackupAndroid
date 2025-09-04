@@ -6,13 +6,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
+import android.provider.DocumentsContract
+import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -65,6 +69,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressBarBackup: ProgressBar
     private lateinit var tvDatabaseStats: TextView
 
+    // Custom directory picker elements
+    private lateinit var btnAddCustomDirectory: Button
+    private lateinit var llCustomDirectories: LinearLayout
+    private lateinit var tvCustomDirectoryHint: TextView
+    private val customDirectories = mutableSetOf<String>()
+
     private var backupService: BackupService? = null
     private var isBound = false
 
@@ -91,6 +101,14 @@ class MainActivity : AppCompatActivity() {
             loadPhotos()
         } else {
             Toast.makeText(this, "Storage permissions are required for backup", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private val directoryPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        uri?.let {
+            handleSelectedDirectory(it)
         }
     }
 
@@ -146,6 +164,11 @@ class MainActivity : AppCompatActivity() {
         tvBackupProgress = findViewById(R.id.tvBackupProgress)
         progressBarBackup = findViewById(R.id.progressBarBackup)
         tvDatabaseStats = findViewById(R.id.tvDatabaseStats)
+
+        // Custom directory picker views
+        btnAddCustomDirectory = findViewById(R.id.btnAddCustomDirectory)
+        llCustomDirectories = findViewById(R.id.llCustomDirectories)
+        tvCustomDirectoryHint = findViewById(R.id.tvCustomDirectoryHint)
     }
 
     private fun setupUI() {
@@ -214,6 +237,11 @@ class MainActivity : AppCompatActivity() {
             }
             loadDatabaseStats() // Update stats when config changes
         }
+
+        // Custom directory picker
+        btnAddCustomDirectory.setOnClickListener {
+            openDirectoryPicker()
+        }
     }
 
     private fun bindBackupService() {
@@ -239,6 +267,14 @@ class MainActivity : AppCompatActivity() {
         cbPictures.isChecked = backupConfig.sourceDirectories.contains("/Pictures")
         cbDownloads.isChecked = backupConfig.sourceDirectories.contains("/Download")
         cbScreenshots.isChecked = backupConfig.sourceDirectories.contains("/Screenshots")
+
+        // Restore custom directories
+        val customDirs = backupConfig.sourceDirectories.filter {
+            !listOf("/DCIM/Camera", "/Pictures", "/Download", "/Screenshots").contains(it)
+        }
+        customDirectories.clear()
+        customDirectories.addAll(customDirs)
+        updateCustomDirectoriesUI()
     }
 
     private fun checkPermissionsAndLoadPhotos() {
@@ -486,19 +522,92 @@ class MainActivity : AppCompatActivity() {
     private fun getSelectedDirectories(): List<String> {
         val selectedDirs = mutableListOf<String>()
 
+        // Add standard directories if selected
         if (cbDcimCamera.isChecked) selectedDirs.add("/DCIM/Camera")
         if (cbPictures.isChecked) selectedDirs.add("/Pictures")
         if (cbDownloads.isChecked) selectedDirs.add("/Download")
         if (cbScreenshots.isChecked) selectedDirs.add("/Screenshots")
 
+        // Add custom directories
+        selectedDirs.addAll(customDirectories)
+
         return selectedDirs
+    }
+
+    private fun openDirectoryPicker() {
+        // Launch the system directory picker
+        directoryPickerLauncher.launch(null)
+    }
+
+    private fun handleSelectedDirectory(uri: Uri) {
+        try {
+            // Get persistent permissions for this URI
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+            // Extract directory path from URI
+            val documentId = DocumentsContract.getTreeDocumentId(uri)
+            val dirPath = if (documentId.contains(":")) {
+                "/" + documentId.substringAfter(":")
+            } else {
+                documentId
+            }
+
+            // Add the selected directory to the list if not already present
+            if (customDirectories.add(dirPath)) {
+                updateCustomDirectoriesUI()
+                updateSelectedDirectories() // Reload photos with new directory
+                Toast.makeText(this, "Directory added: $dirPath", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Directory already added", Toast.LENGTH_SHORT).show()
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, "Failed to add directory: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun updateCustomDirectoriesUI() {
+        // Clear existing views
+        llCustomDirectories.removeAllViews()
+
+        if (customDirectories.isEmpty()) {
+            tvCustomDirectoryHint.visibility = View.VISIBLE
+        } else {
+            tvCustomDirectoryHint.visibility = View.GONE
+
+            // Add each custom directory as a removable item
+            for (dir in customDirectories) {
+                val itemView = LayoutInflater.from(this).inflate(R.layout.custom_directory_item, llCustomDirectories, false)
+
+                val checkbox = itemView.findViewById<CheckBox>(R.id.cbCustomDirectory)
+                val removeButton = itemView.findViewById<ImageButton>(R.id.btnRemoveCustomDirectory)
+
+                // Set directory name and check it by default
+                checkbox.text = dir
+                checkbox.isChecked = true
+
+                // Handle remove button click
+                removeButton.setOnClickListener {
+                    customDirectories.remove(dir)
+                    updateCustomDirectoriesUI()
+                    updateSelectedDirectories() // Reload photos without this directory
+                    Toast.makeText(this, "Directory removed: $dir", Toast.LENGTH_SHORT).show()
+                }
+
+                // Handle checkbox changes (for future use if we want individual directory control)
+                checkbox.setOnCheckedChangeListener { _, _ ->
+                    updateSelectedDirectories()
+                }
+
+                llCustomDirectories.addView(itemView)
+            }
+        }
     }
 
     private fun showClearDatabaseConfirmation() {
         AlertDialog.Builder(this)
             .setTitle("Clear Database")
             .setMessage("Are you sure you want to clear the database? This action cannot be undone.")
-            .setPositiveButton("Yes") { dialog, which ->
+            .setPositiveButton("Yes") { _, _ ->
                 clearDatabase()
             }
             .setNegativeButton("No", null)
