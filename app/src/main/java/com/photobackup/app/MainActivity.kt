@@ -1,35 +1,24 @@
 package com.photobackup.app
 
-import android.Manifest
 import android.content.ComponentName
-import android.content.Context
-import android.content.Intent
 import android.content.ServiceConnection
-import android.content.pm.PackageManager
-import android.graphics.Rect
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
-import android.provider.DocumentsContract
 import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewTreeObserver
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.photobackup.app.data.BackupConfig
 import com.photobackup.app.data.NextcloudConfig
@@ -55,9 +44,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var photoScanner: PhotoScanner
     private lateinit var preferencesManager: PreferencesManager
     private lateinit var databaseManager: DatabaseManager
-
-    // Keyboard visibility tracking
-    private var isKeyboardVisible = false
 
     // View references from included layouts
     private lateinit var btnStartBackup: Button
@@ -96,17 +82,14 @@ class MainActivity : AppCompatActivity() {
 
     private var scannedPhotos: List<PhotoItem> = emptyList()
 
-    private val serviceConnection = object : ServiceConnection {
+    private val serviceConnection: ServiceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            val binder = service as BackupService.BackupBinder
-            backupService = binder.getService()
-            isBound = true
+            backupServiceManager.onServiceConnected(service)
             observeBackupProgress()
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
-            backupService = null
-            isBound = false
+            backupServiceManager.onServiceDisconnected()
         }
     }
 
@@ -129,7 +112,9 @@ class MainActivity : AppCompatActivity() {
     private val directoryPickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->
-        uri?.let { directoryPickerHelper.handleSelectedDirectory(it) }
+        if (uri != null) {
+            directoryPickerHelper.handleSelectedDirectory(uri)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -171,7 +156,7 @@ class MainActivity : AppCompatActivity() {
         databaseStatsManager = DatabaseStatsManager(
             tvDatabaseStats, databaseManager, lifecycleScope
         )
-        keyboardManager = KeyboardManager(binding.root as ScrollView) { isVisible, keyboardHeight ->
+        keyboardManager = KeyboardManager(binding.root) { isVisible, keyboardHeight ->
             onKeyboardVisibilityChanged(isVisible, keyboardHeight)
         }
 
@@ -296,11 +281,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun bindBackupService() {
-        val intent = Intent(this, BackupService::class.java)
-        bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
-    }
-
     private fun loadSavedConfig() {
         val nextcloudConfig = preferencesManager.getNextcloudConfig()
         if (nextcloudConfig != null) {
@@ -329,27 +309,6 @@ class MainActivity : AppCompatActivity() {
         updateCustomDirectoriesUI()
     }
 
-    private fun checkPermissionsAndLoadPhotos() {
-        val permissionsNeeded = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            arrayOf(
-                Manifest.permission.READ_MEDIA_IMAGES,
-                Manifest.permission.READ_MEDIA_VIDEO
-            )
-        } else {
-            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-        }
-
-        val permissionsToRequest = permissionsNeeded.filter { permission ->
-            ContextCompat.checkSelfPermission(this, permission) != PackageManager.PERMISSION_GRANTED
-        }
-
-        if (permissionsToRequest.isEmpty()) {
-            loadPhotos()
-        } else {
-            requestPermissionsLauncher.launch(permissionsNeeded)
-        }
-    }
-
     private fun updateSelectedDirectories() {
         loadPhotos() // Always reload photos when directory selection changes
     }
@@ -361,7 +320,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnTestConnection.isEnabled = false
-        tvConnectionStatus.text = "Testing connection..."
+        tvConnectionStatus.text = getString(R.string.testing_connection)
 
         lifecycleScope.launch {
             try {
@@ -370,13 +329,13 @@ class MainActivity : AppCompatActivity() {
 
                 tvConnectionStatus.text = if (success) {
                     tvConnectionStatus.setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.holo_green_dark))
-                    "✓ Connection successful!"
+                    getString(R.string.connection_successful)
                 } else {
                     tvConnectionStatus.setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.holo_red_dark))
-                    "✗ Connection failed"
+                    getString(R.string.connection_failed)
                 }
             } catch (e: Exception) {
-                tvConnectionStatus.text = "✗ Error: ${e.message}"
+                tvConnectionStatus.text = getString(R.string.connection_error, e.message)
                 tvConnectionStatus.setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.holo_red_dark))
             } finally {
                 btnTestConnection.isEnabled = true
@@ -385,133 +344,47 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun saveConfiguration() {
-        val nextcloudConfig = getCurrentNextcloudConfig()
-        val backupConfig = getCurrentBackupConfig()
-
-        if (nextcloudConfig != null) {
-            preferencesManager.saveNextcloudConfig(nextcloudConfig)
-        }
-
-        preferencesManager.saveBackupConfig(backupConfig)
-
-        Toast.makeText(this, "Configuration saved", Toast.LENGTH_SHORT).show()
+        configManager.saveConfiguration()
+        Toast.makeText(this, getString(R.string.config_saved), Toast.LENGTH_SHORT).show()
     }
 
     private fun loadPhotos() {
-        val selectedDirs = getSelectedDirectories()
-        if (selectedDirs.isEmpty()) {
-            tvPhotoCount.text = "No directories selected"
-            scannedPhotos = emptyList()
-            return
-        }
-
-        tvPhotoCount.text = "Scanning photos..."
-
-        lifecycleScope.launch {
-            try {
-                val photos = photoScanner.scanPhotos(selectedDirs)
-
-                runOnUiThread {
-                    scannedPhotos = photos
-                    tvPhotoCount.text = "Found ${photos.size} photos"
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    tvPhotoCount.text = "Error scanning photos: ${e.message}"
-                    scannedPhotos = emptyList()
-                }
-            }
+        val selectedDirs = configManager.getSelectedDirectories()
+        photoScannerManager.scanPhotos(selectedDirs) { photos ->
+            scannedPhotos = photos
+            // UI update is handled by PhotoScannerManager, but you can add extra logic here if needed
         }
     }
 
     private fun startBackup() {
         val nextcloudConfig = getCurrentNextcloudConfig()
         val backupConfig = getCurrentBackupConfig()
-
-        if (nextcloudConfig == null) {
-            Toast.makeText(this, "Please configure Nextcloud settings", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        if (scannedPhotos.isEmpty()) {
-            Toast.makeText(this, "No photos to backup", Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        try {
-            if (!isBound || backupService == null) {
-                val intent = Intent(this, BackupService::class.java)
-
-                // Try starting the service first
-                val startResult = try {
-                    startService(intent)
-                    true
-                } catch (e: Exception) {
-                    Toast.makeText(this, "Failed to start backup service: ${e.message}", Toast.LENGTH_LONG).show()
-                    false
-                }
-
-                if (!startResult) {
-                    return
-                }
-
-                // Now try binding to the service
-                val bindResult = try {
-                    bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
-                } catch (e: Exception) {
-                    Toast.makeText(this, "Failed to bind to backup service: ${e.message}", Toast.LENGTH_LONG).show()
-                    false
-                }
-
-                if (!bindResult) {
-                    return
-                }
-
-                // Wait a moment for service to bind, then start backup
-                btnStartBackup.postDelayed({
-                    if (isBound && backupService != null) {
-                        try {
-                            backupService?.startBackup(nextcloudConfig, backupConfig, scannedPhotos)
-                            // When backup starts - hide configuration panels and show controls
-                            btnStartBackup.visibility = View.GONE
-                            layoutBackupControls.visibility = View.VISIBLE
-                            layoutBackupConfiguration.visibility = View.GONE
-                            layoutNextcloudConfiguration.visibility = View.GONE
-                            Toast.makeText(this, "Backup started", Toast.LENGTH_SHORT).show()
-                        } catch (e: Exception) {
-                            Toast.makeText(this, "Failed to start backup: ${e.message}", Toast.LENGTH_LONG).show()
-                        }
-                    } else {
-                        Toast.makeText(this, "Service binding failed - check permissions", Toast.LENGTH_LONG).show()
-                    }
-                }, 1000)
-            } else {
-                try {
-                    backupService?.startBackup(nextcloudConfig, backupConfig, scannedPhotos)
-                    // When backup starts - hide configuration panels and show controls
-                    btnStartBackup.visibility = View.GONE
-                    layoutBackupControls.visibility = View.VISIBLE
-                    layoutBackupConfiguration.visibility = View.GONE
-                    layoutNextcloudConfiguration.visibility = View.GONE
-                    Toast.makeText(this, "Backup started", Toast.LENGTH_SHORT).show()
-                } catch (e: Exception) {
-                    Toast.makeText(this, "Failed to start backup: ${e.message}", Toast.LENGTH_LONG).show()
-                }
+        backupServiceManager.startBackup(
+            nextcloudConfig,
+            backupConfig,
+            scannedPhotos,
+            onStarted = {
+                btnStartBackup.visibility = View.GONE
+                layoutBackupControls.visibility = View.VISIBLE
+                layoutBackupConfiguration.visibility = View.GONE
+                layoutNextcloudConfiguration.visibility = View.GONE
+                Toast.makeText(this, getString(R.string.backup_started), Toast.LENGTH_SHORT).show()
+            },
+            onError = { errorMsg ->
+                Toast.makeText(this, errorMsg, Toast.LENGTH_LONG).show()
             }
-        } catch (e: Exception) {
-            Toast.makeText(this, "Unexpected error: ${e.message}", Toast.LENGTH_LONG).show()
-        }
+        )
     }
 
     private fun stopBackup() {
-        backupService?.stopBackup()
-        // When backup stops - show configuration panels and hide controls
-        btnStartBackup.visibility = View.VISIBLE
-        layoutBackupControls.visibility = View.GONE
-        layoutBackupConfiguration.visibility = View.VISIBLE
-        layoutNextcloudConfiguration.visibility = View.VISIBLE
-        tvBackupProgress.text = "Backup stopped"
-        progressBarBackup.progress = 0
+        backupServiceManager.stopBackup {
+            btnStartBackup.visibility = View.VISIBLE
+            layoutBackupControls.visibility = View.GONE
+            layoutBackupConfiguration.visibility = View.VISIBLE
+            layoutNextcloudConfiguration.visibility = View.VISIBLE
+            tvBackupProgress.text = getString(R.string.backup_stopped)
+            progressBarBackup.progress = 0
+        }
     }
 
     private fun observeBackupProgress() {
@@ -521,10 +394,13 @@ class MainActivity : AppCompatActivity() {
                     if (progress.total > 0) {
                         val percentage = (progress.processed * 100) / progress.total
                         progressBarBackup.progress = percentage
-                        tvBackupProgress.text =
-                            "Processing: ${progress.currentFile}\n" +
-                            "${progress.processed}/${progress.total} - " +
-                            "Uploaded: ${progress.uploaded}, Skipped: ${progress.skipped}, Failed: ${progress.failed}"
+                        tvBackupProgress.text = getString(R.string.backup_progress,
+                            progress.currentFile,
+                            progress.processed,
+                            progress.total,
+                            progress.uploaded,
+                            progress.skipped,
+                            progress.failed)
                     }
 
                     if (progress.isComplete) {
@@ -533,8 +409,7 @@ class MainActivity : AppCompatActivity() {
                         layoutBackupControls.visibility = View.GONE
                         layoutBackupConfiguration.visibility = View.VISIBLE
                         layoutNextcloudConfiguration.visibility = View.VISIBLE
-                        tvBackupProgress.text = "Backup completed!\n" +
-                            "Uploaded: ${progress.uploaded}, Skipped: ${progress.skipped}, Failed: ${progress.failed}"
+                        tvBackupProgress.text = getString(R.string.backup_completed, progress.uploaded, progress.skipped, progress.failed)
 
                         // Refresh database stats after backup completion
                         loadDatabaseStats()
@@ -546,7 +421,7 @@ class MainActivity : AppCompatActivity() {
                         layoutBackupControls.visibility = View.GONE
                         layoutBackupConfiguration.visibility = View.VISIBLE
                         layoutNextcloudConfiguration.visibility = View.VISIBLE
-                        tvBackupProgress.text = "Error: ${progress.error}"
+                        tvBackupProgress.text = getString(R.string.backup_error, progress.error)
 
                         // Refresh database stats even after error (in case some files were uploaded)
                         loadDatabaseStats()
@@ -597,32 +472,6 @@ class MainActivity : AppCompatActivity() {
         directoryPickerLauncher.launch(null)
     }
 
-    private fun handleSelectedDirectory(uri: Uri) {
-        try {
-            // Get persistent permissions for this URI
-            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-
-            // Extract directory path from URI
-            val documentId = DocumentsContract.getTreeDocumentId(uri)
-            val dirPath = if (documentId.contains(":")) {
-                "/" + documentId.substringAfter(":")
-            } else {
-                documentId
-            }
-
-            // Add the selected directory to the list if not already present
-            if (customDirectories.add(dirPath)) {
-                updateCustomDirectoriesUI()
-                updateSelectedDirectories() // Reload photos with new directory
-                Toast.makeText(this, "Directory added: $dirPath", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, "Directory already added", Toast.LENGTH_SHORT).show()
-            }
-        } catch (e: Exception) {
-            Toast.makeText(this, "Failed to add directory: ${e.message}", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     private fun updateCustomDirectoriesUI() {
         // Clear existing views
         llCustomDirectories.removeAllViews()
@@ -648,7 +497,7 @@ class MainActivity : AppCompatActivity() {
                     customDirectories.remove(dir)
                     updateCustomDirectoriesUI()
                     updateSelectedDirectories() // Reload photos without this directory
-                    Toast.makeText(this, "Directory removed: $dir", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, getString(R.string.directory_removed, dir), Toast.LENGTH_SHORT).show()
                 }
 
                 // Handle checkbox changes (for future use if we want individual directory control)
@@ -687,7 +536,7 @@ class MainActivity : AppCompatActivity() {
     private fun showClearCurrentConfigConfirmation() {
         val nextcloudConfig = getCurrentNextcloudConfig()
         if (nextcloudConfig == null) {
-            Toast.makeText(this, "No current configuration to clear", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.no_current_config_to_clear), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -706,7 +555,7 @@ class MainActivity : AppCompatActivity() {
         val backupConfig = getCurrentBackupConfig()
 
         if (nextcloudConfig == null) {
-            Toast.makeText(this, "No current configuration to clear", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.no_current_config_to_clear), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -747,14 +596,14 @@ class MainActivity : AppCompatActivity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    tvDatabaseStats.text = "Error loading stats: ${e.message}"
+                    tvDatabaseStats.text = getString(R.string.error_loading_stats, e.message)
                 }
             }
         }
     }
 
     private fun onKeyboardVisibilityChanged(isVisible: Boolean, keyboardHeight: Int) {
-        val scrollView = binding.root as ScrollView
+        val scrollView = binding.root
 
         if (isVisible) {
             // Keyboard is shown - add bottom padding to ScrollView
@@ -785,7 +634,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun scrollToView(view: View) {
-        val scrollView = binding.root as ScrollView
+        val scrollView = binding.root
 
         scrollView.post {
             // Get the view's location in the ScrollView's coordinate system
@@ -824,4 +673,3 @@ class MainActivity : AppCompatActivity() {
         }
     }
 }
-

@@ -11,5 +11,27 @@
     <string name="backup_stopped">Backup stopped</string>
     <string name="no_photos_found">No photos found</string>
     <string name="config_saved">Configuration saved</string>
+    <string name="testing_connection">Testing connection...</string>
+    <string name="connection_error">✗ Error: %1$s</string>
+    <string name="backup_completed">Backup completed!
+Uploaded: %1$d, Skipped: %2$d, Failed: %3$d</string>
+    <string name="backup_error">Error: %1$s</string>
+    <string name="error_loading_stats">Error loading stats: %1$s</string>
+    <string name="directory_added">Directory added: %1$s</string>
+    <string name="directory_already_added">Directory already added</string>
+    <string name="failed_to_add_directory">Failed to add directory: %1$s</string>
+    <string name="directory_removed">Directory removed: %1$s</string>
+    <string name="no_current_config_to_clear">No current configuration to clear</string>
+    <string name="database_cleared">Database cleared successfully</string>
+    <string name="error_clearing_database">Error clearing database: %1$s</string>
+    <string name="current_config_records_cleared">Current configuration records cleared</string>
+    <string name="error_clearing_current_config">Error clearing current config: %1$s</string>
+    <string name="service_binding_failed">Service binding failed - check permissions</string>
+    <string name="failed_to_start_backup_service">Failed to start backup service: %1$s</string>
+    <string name="failed_to_bind_backup_service">Failed to bind to backup service: %1$s</string>
+    <string name="failed_to_start_backup">Failed to start backup: %1$s</string>
+    <string name="unexpected_error">Unexpected error: %1$s</string>
+    <string name="upload_records">Upload records: %1$d (current config: %2$d)</string>
+    <string name="backup_progress">Processing: %1$s
+%2$d/%3$d - Uploaded: %4$d, Skipped: %5$d, Failed: %6$d</string>
 </resources>
-
