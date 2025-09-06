@@ -11,7 +11,7 @@
     <string name="backup_stopped">Backup stopped</string>
     <string name="no_photos_found">No photos found</string>
     <string name="config_saved">Configuration saved</string>
-    <string name="testing_connection">Testing connection...</string>
+    <string name="testing_connection">Testing connection…</string>
     <string name="connection_error">✗ Error: %1$s</string>
     <string name="backup_completed">Backup completed!
 Uploaded: %1$d, Skipped: %2$d, Failed: %3$d</string>
@@ -38,4 +38,14 @@ Uploaded: %1$d, Skipped: %2$d, Failed: %3$d</string>
     <string name="tab_config">Config</string>
     <string name="tab_help">Help</string>
     <string name="help_placeholder">Help and documentation will appear here in a future update.</string>
+    <string name="config_summary_title">Config Summary</string>
+    <string name="summary_server_default">Server: Not configured — Not tested</string>
+    <string name="summary_selected_dirs_default">Selected directories: —</string>
+    <string name="summary_options_default">Options: —</string>
+    <string name="summary_unbacked_default">Unbacked photos: —</string>
+    <string name="summary_target_dir_default">Target directory: —</string>
+    <string name="summary_target_dir">Target directory: %1$s</string>
+    <string name="summary_unbacked_zero">Unbacked photos: 0</string>
+    <string name="summary_unbacked_count">Unbacked photos: %1$d</string>
+    <string name="summary_unbacked_error">Unbacked photos: error</string>
 </resources>

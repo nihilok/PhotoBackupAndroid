@@ -22,8 +22,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.photobackup.app.data.BackupConfig
-import com.photobackup.app.data.NextcloudConfig
 import com.photobackup.app.data.PhotoItem
 import com.photobackup.app.data.database.DatabaseManager
 import com.photobackup.app.databinding.ActivityMainBinding
@@ -84,6 +82,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var llCustomDirectories: LinearLayout
     private lateinit var tvCustomDirectoryHint: TextView
     private val customDirectories = mutableSetOf<String>()
+
+    // Summary panel views
+    private lateinit var tvSummaryServer: TextView
+    private lateinit var tvSummaryTargetDir: TextView
+    private lateinit var tvSummaryDirs: TextView
+    private lateinit var tvSummaryOptions: TextView
+    private lateinit var tvSummaryUnbacked: TextView
 
     private var backupService: BackupService? = null
     private var isBound = false
@@ -146,6 +151,7 @@ class MainActivity : AppCompatActivity() {
             updateCustomDirectoriesUI()
             photoScannerManager.scanPhotos(configManager.getSelectedDirectories()) { photos ->
                 scannedPhotos = photos
+                updateConfigSummary()
             }
         }
         backupServiceManager = BackupServiceManager(this, serviceConnection)
@@ -175,6 +181,7 @@ class MainActivity : AppCompatActivity() {
         loadSavedConfig()
         permissionsHelper.checkAndRequestPermissions()
         databaseStatsManager.loadDatabaseStats(configManager.getCurrentNextcloudConfig(), configManager.getCurrentBackupConfig())
+        updateConfigSummary()
     }
 
     override fun onDestroy() {
@@ -222,6 +229,13 @@ class MainActivity : AppCompatActivity() {
         btnAddCustomDirectory = findViewById(R.id.btnAddCustomDirectory)
         llCustomDirectories = findViewById(R.id.llCustomDirectories)
         tvCustomDirectoryHint = findViewById(R.id.tvCustomDirectoryHint)
+
+        // Summary panel views
+        tvSummaryServer = findViewById(R.id.tvSummaryServer)
+        tvSummaryTargetDir = findViewById(R.id.tvSummaryTargetDir)
+        tvSummaryDirs = findViewById(R.id.tvSummaryDirs)
+        tvSummaryOptions = findViewById(R.id.tvSummaryOptions)
+        tvSummaryUnbacked = findViewById(R.id.tvSummaryUnbacked)
     }
 
     private fun setupBottomNavigation() {
@@ -272,6 +286,7 @@ class MainActivity : AppCompatActivity() {
         // Configuration saving
         btnSaveConfig.setOnClickListener {
             saveConfiguration()
+            updateConfigSummary()
         }
 
         // Connection testing
@@ -301,19 +316,23 @@ class MainActivity : AppCompatActivity() {
         // Directory selection
         cbDcimCamera.setOnCheckedChangeListener { _, _ ->
             updateSelectedDirectories()
-            loadDatabaseStats() // Update stats when config changes
+            loadDatabaseStats()
+            updateConfigSummary()
         }
         cbPictures.setOnCheckedChangeListener { _, _ ->
             updateSelectedDirectories()
-            loadDatabaseStats() // Update stats when config changes
+            loadDatabaseStats()
+            updateConfigSummary()
         }
         cbDownloads.setOnCheckedChangeListener { _, _ ->
             updateSelectedDirectories()
-            loadDatabaseStats() // Update stats when config changes
+            loadDatabaseStats()
+            updateConfigSummary()
         }
         cbScreenshots.setOnCheckedChangeListener { _, _ ->
             updateSelectedDirectories()
-            loadDatabaseStats() // Update stats when config changes
+            loadDatabaseStats()
+            updateConfigSummary()
         }
 
         // Mutual exclusivity between organize by date and preserve source structure
@@ -321,14 +340,16 @@ class MainActivity : AppCompatActivity() {
             if (isChecked) {
                 cbPreserveSourceStructure.isChecked = false
             }
-            loadDatabaseStats() // Update stats when config changes
+            loadDatabaseStats()
+            updateConfigSummary()
         }
 
         cbPreserveSourceStructure.setOnCheckedChangeListener { _, isChecked ->
             if (isChecked) {
                 cbOrganizeByDate.isChecked = false
             }
-            loadDatabaseStats() // Update stats when config changes
+            loadDatabaseStats()
+            updateConfigSummary()
         }
 
         // Custom directory picker
@@ -390,9 +411,11 @@ class MainActivity : AppCompatActivity() {
                     tvConnectionStatus.setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.holo_red_dark))
                     getString(R.string.connection_failed)
                 }
+                updateConfigSummary()
             } catch (e: Exception) {
                 tvConnectionStatus.text = getString(R.string.connection_error, e.message)
                 tvConnectionStatus.setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.holo_red_dark))
+                updateConfigSummary()
             } finally {
                 btnTestConnection.isEnabled = true
             }
@@ -408,6 +431,7 @@ class MainActivity : AppCompatActivity() {
         val selectedDirs = configManager.getSelectedDirectories()
         photoScannerManager.scanPhotos(selectedDirs) { photos ->
             scannedPhotos = photos
+            updateConfigSummary()
             // UI update is handled by PhotoScannerManager, but you can add extra logic here if needed
         }
     }
@@ -442,6 +466,7 @@ class MainActivity : AppCompatActivity() {
             layoutNextcloudConfiguration.visibility = View.VISIBLE
             tvBackupProgress.text = getString(R.string.backup_stopped)
             progressBarBackup.progress = 0
+            updateConfigSummary()
         }
     }
 
@@ -471,6 +496,7 @@ class MainActivity : AppCompatActivity() {
 
                         // Refresh database stats after backup completion
                         loadDatabaseStats()
+                        updateConfigSummary()
                     }
 
                     if (progress.error != null) {
@@ -483,6 +509,7 @@ class MainActivity : AppCompatActivity() {
 
                         // Refresh database stats even after error (in case some files were uploaded)
                         loadDatabaseStats()
+                        updateConfigSummary()
                     }
                 }
             }
@@ -549,7 +576,8 @@ class MainActivity : AppCompatActivity() {
             try {
                 databaseManager.clearAllUploadRecords()
                 Toast.makeText(this@MainActivity, "Database cleared successfully", Toast.LENGTH_SHORT).show()
-                loadDatabaseStats() // Refresh stats after clearing
+                loadDatabaseStats()
+                updateConfigSummary()
             } catch (e: Exception) {
                 Toast.makeText(this@MainActivity, "Error clearing database: ${e.message}", Toast.LENGTH_LONG).show()
             }
@@ -586,7 +614,8 @@ class MainActivity : AppCompatActivity() {
             try {
                 databaseManager.clearUploadRecordsForConfig(nextcloudConfig, backupConfig)
                 Toast.makeText(this@MainActivity, "Current configuration records cleared", Toast.LENGTH_SHORT).show()
-                loadDatabaseStats() // Refresh stats after clearing
+                loadDatabaseStats()
+                updateConfigSummary()
             } catch (e: Exception) {
                 Toast.makeText(this@MainActivity, "Error clearing current config: ${e.message}", Toast.LENGTH_LONG).show()
             }
@@ -616,10 +645,78 @@ class MainActivity : AppCompatActivity() {
 
                 runOnUiThread {
                     tvDatabaseStats.text = statsText
+                    updateConfigSummary()
                 }
             } catch (e: Exception) {
                 runOnUiThread {
                     tvDatabaseStats.text = getString(R.string.error_loading_stats, e.message)
+                }
+            }
+        }
+    }
+
+    private fun updateConfigSummary() {
+        val nextcloudConfig = configManager.getCurrentNextcloudConfig()
+        val backupConfig = configManager.getCurrentBackupConfig()
+
+        // Server summary with connection status
+        val serverText = if (nextcloudConfig != null) {
+            val status = tvConnectionStatus.text?.toString()?.ifBlank { "Not tested" } ?: "Not tested"
+            "Server: ${nextcloudConfig.serverUrl} — $status"
+        } else {
+            "Server: Not configured — Not tested"
+        }
+        tvSummaryServer.text = serverText
+
+        // Target directory summary
+        val targetDir = backupConfig.targetDirectory.ifBlank { "/Photos/Backup" }
+        tvSummaryTargetDir.text = getString(R.string.summary_target_dir, targetDir)
+
+        // Selected directories
+        val selectedDirs = backupConfig.sourceDirectories
+        tvSummaryDirs.text = if (selectedDirs.isNotEmpty()) {
+            "Selected directories: ${selectedDirs.joinToString(", ")}"
+        } else {
+            "Selected directories: none"
+        }
+
+        // Options summary
+        val options = mutableListOf<String>()
+        if (backupConfig.organizeByDate) options.add("Organize by date")
+        if (backupConfig.preserveSourceStructure) options.add("Preserve structure")
+        tvSummaryOptions.text = if (options.isNotEmpty()) {
+            "Options: ${options.joinToString(", ")}"
+        } else {
+            "Options: default"
+        }
+
+        // Unbacked photos count (async)
+        updateUnbackedCount()
+    }
+
+    private fun updateUnbackedCount() {
+        val photos = if (scannedPhotos.isNotEmpty()) scannedPhotos else photoScannerManager.scannedPhotos
+        if (photos.isEmpty()) {
+            tvSummaryUnbacked.text = getString(R.string.summary_unbacked_zero)
+            return
+        }
+        val nextcloudConfig = configManager.getCurrentNextcloudConfig()
+        val backupConfig = configManager.getCurrentBackupConfig()
+        lifecycleScope.launch {
+            try {
+                val count = if (nextcloudConfig != null) {
+                    val paths = photos.map { it.absolutePath }
+                    val notUploaded = databaseManager.filterAlreadyUploadedFiles(paths, nextcloudConfig, backupConfig)
+                    notUploaded.size
+                } else {
+                    photos.size
+                }
+                runOnUiThread {
+                    tvSummaryUnbacked.text = getString(R.string.summary_unbacked_count, count)
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    tvSummaryUnbacked.text = getString(R.string.summary_unbacked_error)
                 }
             }
         }

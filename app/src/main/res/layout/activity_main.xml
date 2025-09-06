@@ -26,6 +26,8 @@
                 android:orientation="vertical">
                 <!-- Backup Actions Section -->
                 <include layout="@layout/backup_actions_section" />
+                <!-- Config Summary Section -->
+                <include android:id="@+id/layoutConfigSummary" layout="@layout/config_summary_section" />
             </LinearLayout>
         </ScrollView>
 
