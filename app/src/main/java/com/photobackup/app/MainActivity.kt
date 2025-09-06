@@ -314,7 +314,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun testNextcloudConnection() {
-        val config = getCurrentNextcloudConfig()
+        val config = configManager.getCurrentNextcloudConfig()
         if (config == null) {
             return
         }
@@ -357,8 +357,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startBackup() {
-        val nextcloudConfig = getCurrentNextcloudConfig()
-        val backupConfig = getCurrentBackupConfig()
+        val nextcloudConfig = configManager.getCurrentNextcloudConfig()
+        val backupConfig = configManager.getCurrentBackupConfig()
         backupServiceManager.startBackup(
             nextcloudConfig,
             backupConfig,
@@ -431,41 +431,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun getCurrentNextcloudConfig(): NextcloudConfig? {
-        val serverUrl = etServerUrl.text.toString().trim()
-        val username = etUsername.text.toString().trim()
-        val password = etPassword.text.toString().trim()
-
-        return if (serverUrl.isNotEmpty() && username.isNotEmpty() && password.isNotEmpty()) {
-            NextcloudConfig(serverUrl, username, password)
-        } else {
-            null
-        }
-    }
-
-    private fun getCurrentBackupConfig(): BackupConfig {
-        return BackupConfig(
-            sourceDirectories = getSelectedDirectories(),
-            targetDirectory = etTargetDirectory.text.toString().trim().ifEmpty { "/Photos/Backup" },
-            organizeByDate = cbOrganizeByDate.isChecked,
-            preserveSourceStructure = cbPreserveSourceStructure.isChecked
-        )
-    }
-
-    private fun getSelectedDirectories(): List<String> {
-        val selectedDirs = mutableListOf<String>()
-
-        // Add standard directories if selected
-        if (cbDcimCamera.isChecked) selectedDirs.add("/DCIM/Camera")
-        if (cbPictures.isChecked) selectedDirs.add("/Pictures")
-        if (cbDownloads.isChecked) selectedDirs.add("/Download")
-        if (cbScreenshots.isChecked) selectedDirs.add("/Screenshots")
-
-        // Add custom directories
-        selectedDirs.addAll(customDirectories)
-
-        return selectedDirs
-    }
 
     private fun openDirectoryPicker() {
         // Launch the system directory picker
@@ -534,7 +499,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showClearCurrentConfigConfirmation() {
-        val nextcloudConfig = getCurrentNextcloudConfig()
+        val nextcloudConfig = configManager.getCurrentNextcloudConfig()
         if (nextcloudConfig == null) {
             Toast.makeText(this, getString(R.string.no_current_config_to_clear), Toast.LENGTH_SHORT).show()
             return
@@ -551,8 +516,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun clearCurrentConfigRecords() {
-        val nextcloudConfig = getCurrentNextcloudConfig()
-        val backupConfig = getCurrentBackupConfig()
+        val nextcloudConfig = configManager.getCurrentNextcloudConfig()
+        val backupConfig = configManager.getCurrentBackupConfig()
 
         if (nextcloudConfig == null) {
             Toast.makeText(this, getString(R.string.no_current_config_to_clear), Toast.LENGTH_SHORT).show()
@@ -577,8 +542,8 @@ class MainActivity : AppCompatActivity() {
                 val generalStats = databaseManager.getDatabaseStats()
 
                 // Get count for current configuration if available
-                val nextcloudConfig = getCurrentNextcloudConfig()
-                val backupConfig = getCurrentBackupConfig()
+                val nextcloudConfig = configManager.getCurrentNextcloudConfig()
+                val backupConfig = configManager.getCurrentBackupConfig()
 
                 val currentConfigCount = if (nextcloudConfig != null) {
                     databaseManager.getUploadCountForConfig(nextcloudConfig, backupConfig)
