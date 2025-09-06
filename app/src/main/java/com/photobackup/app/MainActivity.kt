@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,18 +14,22 @@ import android.os.IBinder
 import android.provider.DocumentsContract
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewTreeObserver
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.photobackup.app.data.BackupConfig
 import com.photobackup.app.data.NextcloudConfig
@@ -34,6 +39,14 @@ import com.photobackup.app.databinding.ActivityMainBinding
 import com.photobackup.app.service.BackupService
 import com.photobackup.app.utils.PhotoScanner
 import com.photobackup.app.utils.PreferencesManager
+import com.photobackup.app.helpers.PermissionsHelper
+import com.photobackup.app.helpers.DirectoryPickerHelper
+import com.photobackup.app.helpers.BackupServiceManager
+import com.photobackup.app.helpers.UIController
+import com.photobackup.app.helpers.ConfigManager
+import com.photobackup.app.helpers.PhotoScannerManager
+import com.photobackup.app.helpers.DatabaseStatsManager
+import com.photobackup.app.helpers.KeyboardManager
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -42,6 +55,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var photoScanner: PhotoScanner
     private lateinit var preferencesManager: PreferencesManager
     private lateinit var databaseManager: DatabaseManager
+
+    // Keyboard visibility tracking
+    private var isKeyboardVisible = false
 
     // View references from included layouts
     private lateinit var btnStartBackup: Button
@@ -94,22 +110,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Helper components
+    private lateinit var permissionsHelper: PermissionsHelper
+    private lateinit var directoryPickerHelper: DirectoryPickerHelper
+    private lateinit var backupServiceManager: BackupServiceManager
+    private lateinit var uiController: UIController
+    private lateinit var configManager: ConfigManager
+    private lateinit var photoScannerManager: PhotoScannerManager
+    private lateinit var databaseStatsManager: DatabaseStatsManager
+    private lateinit var keyboardManager: KeyboardManager
+
     private val requestPermissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        if (permissions.all { it.value }) {
-            loadPhotos()
-        } else {
-            Toast.makeText(this, "Storage permissions are required for backup", Toast.LENGTH_LONG).show()
-        }
+        permissionsHelper.handlePermissionsResult(permissions)
     }
 
     private val directoryPickerLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri: Uri? ->
-        uri?.let {
-            handleSelectedDirectory(it)
-        }
+        uri?.let { directoryPickerHelper.handleSelectedDirectory(it) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -124,10 +144,42 @@ class MainActivity : AppCompatActivity() {
 
         initializeViews()
         setupUI()
-        bindBackupService()
+
+        // Instantiate helpers
+        permissionsHelper = PermissionsHelper(this, requestPermissionsLauncher) { loadPhotos() }
+        directoryPickerHelper = DirectoryPickerHelper(this) { dirPath ->
+            customDirectories.add(dirPath)
+            updateCustomDirectoriesUI()
+            photoScannerManager.scanPhotos(configManager.getSelectedDirectories()) { photos ->
+                scannedPhotos = photos
+            }
+        }
+        backupServiceManager = BackupServiceManager(this, serviceConnection)
+        uiController = UIController(
+            btnStartBackup, btnStopBackup, layoutBackupControls,
+            layoutBackupConfiguration, layoutNextcloudConfiguration
+        )
+        configManager = ConfigManager(
+            etServerUrl, etUsername, etPassword, etTargetDirectory,
+            cbOrganizeByDate, cbPreserveSourceStructure,
+            cbDcimCamera, cbPictures, cbDownloads, cbScreenshots,
+            customDirectories, preferencesManager
+        )
+        photoScannerManager = PhotoScannerManager(
+            this, photoScanner, tvPhotoCount, lifecycleScope
+        )
+        databaseStatsManager = DatabaseStatsManager(
+            tvDatabaseStats, databaseManager, lifecycleScope
+        )
+        keyboardManager = KeyboardManager(binding.root as ScrollView) { isVisible, keyboardHeight ->
+            onKeyboardVisibilityChanged(isVisible, keyboardHeight)
+        }
+
+        keyboardManager.setupKeyboardListener()
+        backupServiceManager.bindService()
         loadSavedConfig()
-        checkPermissionsAndLoadPhotos()
-        loadDatabaseStats()
+        permissionsHelper.checkAndRequestPermissions()
+        databaseStatsManager.loadDatabaseStats(configManager.getCurrentNextcloudConfig(), configManager.getCurrentBackupConfig())
     }
 
     override fun onDestroy() {
@@ -483,6 +535,9 @@ class MainActivity : AppCompatActivity() {
                         layoutNextcloudConfiguration.visibility = View.VISIBLE
                         tvBackupProgress.text = "Backup completed!\n" +
                             "Uploaded: ${progress.uploaded}, Skipped: ${progress.skipped}, Failed: ${progress.failed}"
+
+                        // Refresh database stats after backup completion
+                        loadDatabaseStats()
                     }
 
                     if (progress.error != null) {
@@ -492,6 +547,9 @@ class MainActivity : AppCompatActivity() {
                         layoutBackupConfiguration.visibility = View.VISIBLE
                         layoutNextcloudConfiguration.visibility = View.VISIBLE
                         tvBackupProgress.text = "Error: ${progress.error}"
+
+                        // Refresh database stats even after error (in case some files were uploaded)
+                        loadDatabaseStats()
                     }
                 }
             }
@@ -694,4 +752,76 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    private fun onKeyboardVisibilityChanged(isVisible: Boolean, keyboardHeight: Int) {
+        val scrollView = binding.root as ScrollView
+
+        if (isVisible) {
+            // Keyboard is shown - add bottom padding to ScrollView
+            scrollView.setPadding(
+                scrollView.paddingLeft,
+                scrollView.paddingTop,
+                scrollView.paddingRight,
+                keyboardHeight
+            )
+
+            // Delay scrolling to allow layout changes to take effect
+            scrollView.postDelayed({
+                currentFocus?.let { focusedView ->
+                    if (focusedView is EditText) {
+                        scrollToView(focusedView)
+                    }
+                }
+            }, 100)
+        } else {
+            // Keyboard is hidden - restore original padding
+            scrollView.setPadding(
+                scrollView.paddingLeft,
+                scrollView.paddingTop,
+                scrollView.paddingRight,
+                16 // Restore original 16dp padding from layout
+            )
+        }
+    }
+
+    private fun scrollToView(view: View) {
+        val scrollView = binding.root as ScrollView
+
+        scrollView.post {
+            // Get the view's location in the ScrollView's coordinate system
+            val location = IntArray(2)
+            view.getLocationInWindow(location)
+            val viewY = location[1]
+
+            val scrollLocation = IntArray(2)
+            scrollView.getLocationInWindow(scrollLocation)
+            val scrollViewY = scrollLocation[1]
+
+            // Calculate the view's position relative to the ScrollView
+            val relativeViewTop = viewY - scrollViewY + scrollView.scrollY
+            val relativeViewBottom = relativeViewTop + view.height
+
+            // Account for the keyboard padding
+            val availableHeight = scrollView.height - scrollView.paddingBottom
+            val extraPadding = 50 // Extra space above the input
+
+            // Calculate target scroll position to show the view comfortably above the keyboard
+            val targetScrollY = relativeViewTop - extraPadding
+
+            // Ensure we don't scroll past the content bounds
+            val contentHeight = scrollView.getChildAt(0).height
+            val maxScrollY = contentHeight - availableHeight
+            val finalScrollY = targetScrollY.coerceIn(0, maxOf(0, maxScrollY))
+
+            // Only scroll if necessary
+            val currentScrollY = scrollView.scrollY
+            val isViewVisible = relativeViewTop >= currentScrollY + extraPadding &&
+                               relativeViewBottom <= currentScrollY + availableHeight - extraPadding
+
+            if (!isViewVisible) {
+                scrollView.smoothScrollTo(0, finalScrollY)
+            }
+        }
+    }
 }
+
