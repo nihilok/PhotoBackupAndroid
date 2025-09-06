@@ -34,4 +34,8 @@ Uploaded: %1$d, Skipped: %2$d, Failed: %3$d</string>
     <string name="upload_records">Upload records: %1$d (current config: %2$d)</string>
     <string name="backup_progress">Processing: %1$s
 %2$d/%3$d - Uploaded: %4$d, Skipped: %5$d, Failed: %6$d</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_config">Config</string>
+    <string name="tab_help">Help</string>
+    <string name="help_placeholder">Help and documentation will appear here in a future update.</string>
 </resources>

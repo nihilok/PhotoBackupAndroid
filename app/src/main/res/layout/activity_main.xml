@@ -1,29 +1,87 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="16dp">
+    android:orientation="vertical"
+    android:paddingTop="?attr/actionBarSize">
 
-    <LinearLayout
+    <FrameLayout
+        android:id="@+id/contentFrame"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <!-- Home tab -->
+        <ScrollView
+            android:id="@+id/homeScrollView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:padding="16dp"
+            android:visibility="visible">
+            <LinearLayout
+                android:id="@+id/homeContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <!-- Backup Actions Section -->
+                <include layout="@layout/backup_actions_section" />
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Config tab -->
+        <ScrollView
+            android:id="@+id/configScrollView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/configContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <!-- Backup Configuration Section -->
+                <include
+                    android:id="@+id/layoutBackupConfiguration"
+                    layout="@layout/backup_configuration_section" />
+
+                <!-- Nextcloud Configuration Section -->
+                <include
+                    android:id="@+id/layoutNextcloudConfiguration"
+                    layout="@layout/nextcloud_configuration_section" />
+
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- Help tab -->
+        <LinearLayout
+            android:id="@+id/helpContainer"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:gravity="center"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/tvHelpPlaceholder"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/help_placeholder"
+                android:textSize="16sp" />
+        </LinearLayout>
+
+    </FrameLayout>
+
+    <com.google.android.material.bottomnavigation.BottomNavigationView
+        android:id="@+id/bottomNavigation"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingTop="56dp"
-        android:orientation="vertical">
+        android:background="?attr/colorSurface"
+        app:labelVisibilityMode="labeled"
+        app:menu="@menu/bottom_nav_menu" />
 
-        <!-- Backup Actions Section -->
-        <include layout="@layout/backup_actions_section" />
-
-        <!-- Backup Configuration Section -->
-        <include
-            android:id="@+id/layoutBackupConfiguration"
-            layout="@layout/backup_configuration_section" />
-
-        <!-- Nextcloud Configuration Section -->
-        <include
-            android:id="@+id/layoutNextcloudConfiguration"
-            layout="@layout/nextcloud_configuration_section" />
-
-    </LinearLayout>
-
-</ScrollView>
+</LinearLayout>

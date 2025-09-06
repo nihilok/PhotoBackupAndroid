@@ -13,6 +13,7 @@ import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,6 +21,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.photobackup.app.data.BackupConfig
 import com.photobackup.app.data.NextcloudConfig
 import com.photobackup.app.data.PhotoItem
@@ -44,6 +46,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var photoScanner: PhotoScanner
     private lateinit var preferencesManager: PreferencesManager
     private lateinit var databaseManager: DatabaseManager
+
+    // New containers and bottom nav
+    private lateinit var homeScrollView: ScrollView
+    private lateinit var configScrollView: ScrollView
+    private lateinit var helpContainer: View
+    private lateinit var bottomNavigation: BottomNavigationView
 
     // View references from included layouts
     private lateinit var btnStartBackup: Button
@@ -129,6 +137,7 @@ class MainActivity : AppCompatActivity() {
 
         initializeViews()
         setupUI()
+        setupBottomNavigation()
 
         // Instantiate helpers
         permissionsHelper = PermissionsHelper(this, requestPermissionsLauncher) { loadPhotos() }
@@ -156,7 +165,8 @@ class MainActivity : AppCompatActivity() {
         databaseStatsManager = DatabaseStatsManager(
             tvDatabaseStats, databaseManager, lifecycleScope
         )
-        keyboardManager = KeyboardManager(binding.root) { isVisible, keyboardHeight ->
+        // Use configScrollView for keyboard handling on Config tab
+        keyboardManager = KeyboardManager(configScrollView) { isVisible, keyboardHeight ->
             onKeyboardVisibilityChanged(isVisible, keyboardHeight)
         }
 
@@ -176,6 +186,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun initializeViews() {
+        // Containers and bottom nav
+        homeScrollView = findViewById(R.id.homeScrollView)
+        configScrollView = findViewById(R.id.configScrollView)
+        helpContainer = findViewById(R.id.helpContainer)
+        bottomNavigation = findViewById(R.id.bottomNavigation)
+
         // Initialize views from included layouts
         btnStartBackup = findViewById(R.id.btnStartBackup)
         btnStopBackup = findViewById(R.id.btnStopBackup)
@@ -206,6 +222,46 @@ class MainActivity : AppCompatActivity() {
         btnAddCustomDirectory = findViewById(R.id.btnAddCustomDirectory)
         llCustomDirectories = findViewById(R.id.llCustomDirectories)
         tvCustomDirectoryHint = findViewById(R.id.tvCustomDirectoryHint)
+    }
+
+    private fun setupBottomNavigation() {
+        bottomNavigation.setOnItemSelectedListener { item ->
+            when (item.itemId) {
+                R.id.nav_home -> {
+                    showHome()
+                    true
+                }
+                R.id.nav_config -> {
+                    showConfig()
+                    true
+                }
+                R.id.nav_help -> {
+                    showHelp()
+                    true
+                }
+                else -> false
+            }
+        }
+        // Default to Home
+        bottomNavigation.selectedItemId = R.id.nav_home
+    }
+
+    private fun showHome() {
+        homeScrollView.visibility = View.VISIBLE
+        configScrollView.visibility = View.GONE
+        helpContainer.visibility = View.GONE
+    }
+
+    private fun showConfig() {
+        homeScrollView.visibility = View.GONE
+        configScrollView.visibility = View.VISIBLE
+        helpContainer.visibility = View.GONE
+    }
+
+    private fun showHelp() {
+        homeScrollView.visibility = View.GONE
+        configScrollView.visibility = View.GONE
+        helpContainer.visibility = View.VISIBLE
     }
 
     private fun setupUI() {
@@ -369,6 +425,8 @@ class MainActivity : AppCompatActivity() {
                 layoutBackupConfiguration.visibility = View.GONE
                 layoutNextcloudConfiguration.visibility = View.GONE
                 Toast.makeText(this, getString(R.string.backup_started), Toast.LENGTH_SHORT).show()
+                // Ensure Home tab is visible during backup
+                bottomNavigation.selectedItemId = R.id.nav_home
             },
             onError = { errorMsg ->
                 Toast.makeText(this, errorMsg, Toast.LENGTH_LONG).show()
@@ -568,7 +626,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun onKeyboardVisibilityChanged(isVisible: Boolean, keyboardHeight: Int) {
-        val scrollView = binding.root
+        val scrollView = configScrollView
 
         if (isVisible) {
             // Keyboard is shown - add bottom padding to ScrollView
@@ -599,7 +657,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun scrollToView(view: View) {
-        val scrollView = binding.root
+        val scrollView = configScrollView
 
         scrollView.post {
             // Get the view's location in the ScrollView's coordinate system
