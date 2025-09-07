@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:paddingTop="?attr/actionBarSize">
+    android:paddingTop="54dp">
 
     <FrameLayout
         android:id="@+id/contentFrame"
@@ -17,13 +17,14 @@
             android:id="@+id/homeScrollView"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:padding="16dp"
-            android:visibility="visible">
+            android:visibility="visible"
+            >
             <LinearLayout
                 android:id="@+id/homeContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:paddingVertical="16dp">
                 <!-- Backup Actions Section -->
                 <include layout="@layout/backup_actions_section" />
                 <!-- Config Summary Section -->
@@ -36,14 +37,14 @@
             android:id="@+id/configScrollView"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:padding="16dp"
             android:visibility="gone">
 
             <LinearLayout
                 android:id="@+id/configContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:orientation="vertical"
+                android:paddingVertical="16dp">
 
                 <!-- Backup C        testNextcloudConnection()
 onfiguration Section -->
@@ -65,7 +66,6 @@ onfiguration Section -->
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:orientation="vertical"
-            android:padding="16dp"
             android:gravity="center"
             android:visibility="gone">
             <include layout="@layout/help_section" />
