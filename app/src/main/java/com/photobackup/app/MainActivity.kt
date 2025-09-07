@@ -37,6 +37,7 @@ import com.photobackup.app.helpers.PhotoScannerManager
 import com.photobackup.app.helpers.DatabaseStatsManager
 import com.photobackup.app.helpers.KeyboardManager
 import kotlinx.coroutines.launch
+import kotlin.toString
 
 class MainActivity : AppCompatActivity() {
 
@@ -75,6 +76,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvConnectionStatus: TextView
     private lateinit var tvBackupProgress: TextView
     private lateinit var progressBarBackup: ProgressBar
+    private lateinit var tvBackupStats: TextView
     private lateinit var tvDatabaseStats: TextView
 
     // Custom directory picker elements
@@ -179,6 +181,7 @@ class MainActivity : AppCompatActivity() {
         keyboardManager.setupKeyboardListener()
         backupServiceManager.bindService()
         loadSavedConfig()
+        testNextcloudConnection()
         permissionsHelper.checkAndRequestPermissions()
         databaseStatsManager.loadDatabaseStats(configManager.getCurrentNextcloudConfig(), configManager.getCurrentBackupConfig())
         updateConfigSummary()
@@ -223,6 +226,7 @@ class MainActivity : AppCompatActivity() {
         tvConnectionStatus = findViewById(R.id.tvConnectionStatus)
         tvBackupProgress = findViewById(R.id.tvBackupProgress)
         progressBarBackup = findViewById(R.id.progressBarBackup)
+        tvBackupStats = findViewById(R.id.tvBackupStats)
         tvDatabaseStats = findViewById(R.id.tvDatabaseStats)
 
         // Custom directory picker views
@@ -392,7 +396,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun testNextcloudConnection() {
         val config = configManager.getCurrentNextcloudConfig()
-        if (config == null) {
+        if (config == null || config.serverUrl.isNullOrBlank()) {
+            tvConnectionStatus.text = getString(R.string.connection_error, "Server URL required")
+            tvConnectionStatus.setTextColor(ContextCompat.getColor(this@MainActivity, android.R.color.holo_red_dark))
+            btnTestConnection.isEnabled = true
+            updateConfigSummary()
             return
         }
 
@@ -448,6 +456,7 @@ class MainActivity : AppCompatActivity() {
                 layoutBackupControls.visibility = View.VISIBLE
                 layoutBackupConfiguration.visibility = View.GONE
                 layoutNextcloudConfiguration.visibility = View.GONE
+                tvBackupProgress.text = getString(R.string.backup_started) // Immediate feedback
                 Toast.makeText(this, getString(R.string.backup_started), Toast.LENGTH_SHORT).show()
                 // Ensure Home tab is visible during backup
                 bottomNavigation.selectedItemId = R.id.nav_home
@@ -465,6 +474,7 @@ class MainActivity : AppCompatActivity() {
             layoutBackupConfiguration.visibility = View.VISIBLE
             layoutNextcloudConfiguration.visibility = View.VISIBLE
             tvBackupProgress.text = getString(R.string.backup_stopped)
+            tvBackupStats.visibility = View.GONE
             progressBarBackup.progress = 0
             updateConfigSummary()
         }
@@ -472,18 +482,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun observeBackupProgress() {
         lifecycleScope.launch {
-            backupService?.backupProgress?.collect { progress ->
+            backupServiceManager.backupService?.backupProgress?.collect { progress ->
                 runOnUiThread {
                     if (progress.total > 0) {
                         val percentage = (progress.processed * 100) / progress.total
                         progressBarBackup.progress = percentage
-                        tvBackupProgress.text = getString(R.string.backup_progress,
-                            progress.currentFile,
+                        tvBackupProgress.text = getString(R.string.backup_progress, progress.currentFile)
+                        tvBackupStats.text = getString(R.string.backup_progress_stats,
                             progress.processed,
                             progress.total,
                             progress.uploaded,
                             progress.skipped,
                             progress.failed)
+                        tvBackupStats.visibility = View.VISIBLE
                     }
 
                     if (progress.isComplete) {
@@ -492,7 +503,9 @@ class MainActivity : AppCompatActivity() {
                         layoutBackupControls.visibility = View.GONE
                         layoutBackupConfiguration.visibility = View.VISIBLE
                         layoutNextcloudConfiguration.visibility = View.VISIBLE
-                        tvBackupProgress.text = getString(R.string.backup_completed, progress.uploaded, progress.skipped, progress.failed)
+                        tvBackupProgress.text = getString(R.string.backup_completed)
+                        tvBackupStats.text = getString(R.string.backup_stats, progress.uploaded, progress.skipped, progress.failed)
+                        tvBackupStats.visibility = View.VISIBLE
 
                         // Refresh database stats after backup completion
                         loadDatabaseStats()
@@ -506,6 +519,7 @@ class MainActivity : AppCompatActivity() {
                         layoutBackupConfiguration.visibility = View.VISIBLE
                         layoutNextcloudConfiguration.visibility = View.VISIBLE
                         tvBackupProgress.text = getString(R.string.backup_error, progress.error)
+                        tvBackupStats.visibility = View.GONE
 
                         // Refresh database stats even after error (in case some files were uploaded)
                         loadDatabaseStats()
@@ -660,13 +674,23 @@ class MainActivity : AppCompatActivity() {
         val backupConfig = configManager.getCurrentBackupConfig()
 
         // Server summary with connection status
+        val status = tvConnectionStatus.text?.toString()?.ifBlank { "Not tested" } ?: "Not tested"
+        val isSuccess = status == getString(R.string.connection_successful)
         val serverText = if (nextcloudConfig != null) {
-            val status = tvConnectionStatus.text?.toString()?.ifBlank { "Not tested" } ?: "Not tested"
-            "Server: ${nextcloudConfig.serverUrl} — $status"
+            "Server: ${nextcloudConfig.serverUrl}"
         } else {
-            "Server: Not configured — Not tested"
+            "Server: Not configured"
         }
         tvSummaryServer.text = serverText
+
+        // Set green checkmark if connection is successful, else remove drawable
+        val checkDrawable = if (isSuccess) {
+            ContextCompat.getDrawable(this, R.drawable.ic_check_green_24)
+        } else {
+            null
+        }
+        tvSummaryServer.setCompoundDrawablesWithIntrinsicBounds(null, null, checkDrawable, null)
+
 
         // Target directory summary
         val targetDir = backupConfig.targetDirectory.ifBlank { "/Photos/Backup" }

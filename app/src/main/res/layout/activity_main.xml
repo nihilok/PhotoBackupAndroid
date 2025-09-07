@@ -45,7 +45,8 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <!-- Backup Configuration Section -->
+                <!-- Backup C        testNextcloudConnection()
+onfiguration Section -->
                 <include
                     android:id="@+id/layoutBackupConfiguration"
                     layout="@layout/backup_configuration_section" />
@@ -67,13 +68,8 @@
             android:padding="16dp"
             android:gravity="center"
             android:visibility="gone">
+            <include layout="@layout/help_section" />
 
-            <TextView
-                android:id="@+id/tvHelpPlaceholder"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/help_placeholder"
-                android:textSize="16sp" />
         </LinearLayout>
 
     </FrameLayout>

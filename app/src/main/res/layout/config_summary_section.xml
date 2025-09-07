@@ -26,10 +26,13 @@
 
         <TextView
             android:id="@+id/tvSummaryServer"
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/summary_server_default"
-            android:layout_marginBottom="8dp" />
+            android:layout_marginBottom="8dp"
+            app:drawableEndCompat="@drawable/ic_check_green_24"
+            android:drawablePadding="8dp"
+            />
 
         <TextView
             android:id="@+id/tvSummaryTargetDir"

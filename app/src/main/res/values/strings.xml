@@ -13,8 +13,8 @@
     <string name="config_saved">Configuration saved</string>
     <string name="testing_connection">Testing connection…</string>
     <string name="connection_error">✗ Error: %1$s</string>
-    <string name="backup_completed">Backup completed!
-Uploaded: %1$d, Skipped: %2$d, Failed: %3$d</string>
+    <string name="backup_completed">Backup completed!</string>
+    <string name="backup_stats">Uploaded: %1$d, Skipped: %2$d, Failed: %3$d</string>
     <string name="backup_error">Error: %1$s</string>
     <string name="error_loading_stats">Error loading stats: %1$s</string>
     <string name="directory_added">Directory added: %1$s</string>
@@ -32,8 +32,8 @@ Uploaded: %1$d, Skipped: %2$d, Failed: %3$d</string>
     <string name="failed_to_start_backup">Failed to start backup: %1$s</string>
     <string name="unexpected_error">Unexpected error: %1$s</string>
     <string name="upload_records">Upload records: %1$d (current config: %2$d)</string>
-    <string name="backup_progress">Processing: %1$s
-%2$d/%3$d - Uploaded: %4$d, Skipped: %5$d, Failed: %6$d</string>
+    <string name="backup_progress">Processing: %1$s</string>
+    <string name="backup_progress_stats">%1$d/%2$d - Uploaded: %3$d, Skipped: %4$d, Failed: %5$d</string>
     <string name="tab_home">Home</string>
     <string name="tab_config">Config</string>
     <string name="tab_help">Help</string>

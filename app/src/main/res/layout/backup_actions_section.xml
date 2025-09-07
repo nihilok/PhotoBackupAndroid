@@ -78,7 +78,18 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Ready to start backup"
-            android:gravity="center" />
+            android:gravity="center"
+            android:textStyle="bold"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/tvBackupStats"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textSize="14sp"
+            android:layout_marginTop="4dp"
+            android:visibility="gone" />
 
     </LinearLayout>
 
