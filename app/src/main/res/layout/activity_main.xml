@@ -45,17 +45,20 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:paddingVertical="16dp">
-
-                <!-- Backup C        testNextcloudConnection()
-onfiguration Section -->
-                <include
-                    android:id="@+id/layoutBackupConfiguration"
-                    layout="@layout/backup_configuration_section" />
-
                 <!-- Nextcloud Configuration Section -->
                 <include
                     android:id="@+id/layoutNextcloudConfiguration"
                     layout="@layout/nextcloud_configuration_section" />
+
+                <!-- Backup Configuration Section -->
+                <include
+                android:id="@+id/layoutBackupConfiguration"
+                layout="@layout/backup_configuration_section" />
+
+                <!-- Database Management Section -->
+                <include
+                android:id="@+id/layoutDatabaseManagement"
+                layout="@layout/database_management_section" />
 
             </LinearLayout>
         </ScrollView>
