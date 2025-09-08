@@ -60,6 +60,14 @@
                 android:id="@+id/layoutDatabaseManagement"
                 layout="@layout/database_management_section" />
 
+                <!-- Save Config button for all configuration -->
+                <Button
+                    android:id="@+id/btnSaveConfig"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="16dp"
+                    android:text="Save Config" />
+
             </LinearLayout>
         </ScrollView>
 
